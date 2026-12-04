@@ -1,0 +1,27 @@
+SPDX-License-Identifier: BSD-3-Clause-Clear
+
+--- a/mac.c
++++ b/mac.c
+@@ -5396,8 +5396,20 @@
+ 	p->aifs = params->aifs;
+ 	p->txop = params->txop;
+ 
+-	if (ath11k_q5q_defer_wmm && /* q5q AP1: anche l'hotspot, il WMM prima di vdev start manda il firmware in crash 7003 */
+-	    (vif->type == NL80211_IFTYPE_STATION || vif->type == NL80211_IFTYPE_AP) &&
++	/*
++	 * Samsung HSP can enter RDDM on AP WMM updates even after VDEV_UP.
++	 * Use its default AP EDCA parameters while Q5Q compatibility is active.
++	 * Keep the existing STA deferral and STA post-association policy.
++	 */
++	if (ath11k_q5q_defer_wmm && vif->type == NL80211_IFTYPE_AP) {
++		ath11k_dbg(ar->ab, ATH11K_DBG_MAC,
++			   "Q5Q-WMM: AP vdev %d uses firmware defaults\n",
++			   arvif->vdev_id);
++		ret = 0;
++		goto exit;
++	}
++
++	if (ath11k_q5q_defer_wmm && vif->type == NL80211_IFTYPE_STATION &&
+ 	    !arvif->is_up) {
+ 		ath11k_info(ar->ab, "Q5Q-WMM: vdev %d ac %u rinviato a vdev up\n",
+ 			    arvif->vdev_id, ac);

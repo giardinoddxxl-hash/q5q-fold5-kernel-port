@@ -1,0 +1,16 @@
+SPDX-License-Identifier: GPL-2.0-only
+
+--- a/drivers/cam_cpas/cam_cpas_hw.c
++++ b/drivers/cam_cpas/cam_cpas_hw.c
+@@ -1998,7 +1998,10 @@
+ 		}
+ 
+ 		if (cpas_core->internal_ops.qchannel_handshake) {
+-			rc = cpas_core->internal_ops.qchannel_handshake(cpas_hw, true, false);
++			/* The Q5Q CamNoC does not assert QACCEPTN until the
++			 * existing forced start requests the Q-channel.
++			 */
++			rc = cpas_core->internal_ops.qchannel_handshake(cpas_hw, true, true);
+ 			if (rc) {
+ 				CAM_WARN(CAM_CPAS, "failed in qchannel_handshake rc=%d", rc);
+ 				/* Do not return error, passthrough */
