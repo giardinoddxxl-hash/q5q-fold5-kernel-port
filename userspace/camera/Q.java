@@ -211,8 +211,29 @@ public final class Q {
 
     private static SharedPreferences prefs;
 
+    private static Context appCtx;
+
+    /** M499: il tasto anteprima apre direttamente la Galleria Q5Q (senza passare dal collegamento gallery3d) */
+    public static android.content.Intent galleria(android.content.Intent i, String pkg, String cls) {
+        try {
+            if ("com.sec.android.gallery3d".equals(pkg) && cls != null && cls.endsWith(".ImageQuickViewActivity")
+                    && appCtx != null && !new java.io.File("/data/misc/q5q/camgal499.off").exists()) {
+                android.content.ComponentName cn = new android.content.ComponentName("org.q5q.gallery", "org.q5q.gallery.Q5qGalleryActivity");
+                android.content.Intent t = new android.content.Intent().setComponent(cn);
+                if (appCtx.getPackageManager().resolveActivity(t, 0) != null) {
+                    i.setComponent(cn);
+                    i.putExtra("from-Camera", true);
+                    i.addFlags(android.content.Intent.FLAG_ACTIVITY_NO_ANIMATION);
+                    return i;
+                }
+            }
+        } catch (Throwable t) { Log.w(T, "galleria: " + t); }
+        return i.setClassName(pkg, cls);
+    }
+
     public static void attach(Activity a) {
         try {
+            if (appCtx == null) appCtx = a.getApplicationContext();
             if (prefs == null) {
                 prefs = a.getSharedPreferences("q5q_camera_pro", Context.MODE_PRIVATE);
                 dett = prefs.getInt("dett", 100); prof = prefs.getInt("prof", 100); fuoco = -1;
@@ -220,6 +241,7 @@ public final class Q {
                 griglia = prefs.getBoolean("griglia", false); livella = prefs.getBoolean("livella", false);
             }
             ViewGroup dec = (ViewGroup) a.getWindow().getDecorView();
+            new Handler(Looper.getMainLooper()).postDelayed(() -> Striscia.attach(a), 700);   // M500: ultime foto a lato
             if (dec.findViewWithTag("q5q_pro") != null) return;
             new Handler(Looper.getMainLooper()).postDelayed(() -> monta(a, dec, false), 600);
         } catch (Throwable t) { Log.w(T, "attach: " + t); }
@@ -297,6 +319,7 @@ public final class Q {
         LinearLayout tog = new LinearLayout(c); tog.setOrientation(LinearLayout.HORIZONTAL);
         tog.addView(chip(c, "Griglia", griglia, on -> { griglia = on; prefs.edit().putBoolean("griglia", on).apply(); sov.aggiorna(); }));
         tog.addView(chip(c, "Livella", livella, on -> { livella = on; prefs.edit().putBoolean("livella", on).apply(); sov.aggiorna(); }));
+        tog.addView(chip(c, "Ultime foto", Striscia.attiva(c), on -> Striscia.imposta(a, on)));
         cont.addView(tog);
         sezione(c, cont, "Preset (tocca per usare, tieni premuto per salvare)");
         LinearLayout pre = new LinearLayout(c); pre.setOrientation(LinearLayout.HORIZONTAL);

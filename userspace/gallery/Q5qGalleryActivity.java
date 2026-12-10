@@ -226,6 +226,7 @@ public class Q5qGalleryActivity extends Activity {
     }
 
     private final OnBackInvokedCallback mBack = () -> {
+        if (this.mVideoEdit != null) { this.mRoot.removeView(this.mVideoEdit); this.mVideoEdit = null; return; }
         if (mAdjustPanel != null && mAdjustPanel.getVisibility() == View.VISIBLE) { closeAdjust(false); return; }
         if (mInfoPanel != null && mInfoPanel.getVisibility() == View.VISIBLE) { mInfoPanel.setVisibility(View.GONE); return; }
         if (mSelMode) { exitSel(); return; }
@@ -1519,6 +1520,37 @@ public class Q5qGalleryActivity extends Activity {
         }
     };
 
+    /** M500: editor video (taglio, velocita', rotazione, audio, stabilizzazione, foto dal fotogramma) */
+    private Q5qVideoEdit mVideoEdit;
+
+    private void openVideoEditor(Item it) {
+        if (mVideoEdit != null) return;
+        stopVideo();
+        mVideoEdit = new Q5qVideoEdit(this, it.uri, it.data, mInsetTop, mInsetBottom, saved -> {
+            if (mVideoEdit == null) return;
+            mRoot.removeView(mVideoEdit);
+            mVideoEdit = null;
+            showSystemBars(true);
+            if (saved != null) {
+                final long nid = ContentUris.parseId(saved);
+                mLibraryLoad.execute(() -> {
+                    List<Item> list = query();
+                    mMain.post(() -> {
+                        if (mDestroyed) return;
+                        mAll.clear(); mAll.addAll(list);
+                        mAlbum = null; mMediaFilter = 0; updateMediaTabs(); mAlbumButton.setText(albumName());
+                        filter();
+                        int p = indexOfId(nid);
+                        if (p >= 0) { mPos = p; showCurrent(); }
+                    });
+                });
+            }
+        });
+        mRoot.addView(mVideoEdit, new FrameLayout.LayoutParams(-1, -1));
+        mVideoEdit.setAlpha(0f);
+        mVideoEdit.animate().alpha(1f).setDuration(180).start();
+    }
+
     private void playVideo(Item it) {
         mVideo.setVisibility(View.VISIBLE);
         MediaController mc = new MediaController(this);
@@ -1562,7 +1594,7 @@ public class Q5qGalleryActivity extends Activity {
         mTools.removeAllViews();
         mToolScroll.setVisibility(mResult == null ? View.VISIBLE : View.GONE);
         if (mResult == null) mResultBar.setVisibility(View.GONE);
-        if (!it.video) addViewerAction("✎", "Modifica", v -> edit(it));
+        addViewerAction("✎", "Modifica", v -> { if (it.video) openVideoEditor(it); else edit(it); });
         addViewerAction("✦", it.video ? "Video IA" : "IA", v -> showTools(it));
         if (!it.video) addViewerAction("◐", "Regola", v -> openAdjust());
         addViewerAction("⇪", "Condividi", v -> share(it));

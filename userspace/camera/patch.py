@@ -23,3 +23,14 @@ for root,_,fs in os.walk(D):
                 s=s[:m.end()]+'\n    invoke-static {p0}, Lq5q/cam/Q;->attach(Landroid/app/Activity;)V\n'+s[m.end():]; n['att']+=1
         if s!=o: open(p,'w',encoding='utf-8').write(s)
 print(n)
+
+# M499: tasto anteprima -> Galleria Q5Q diretta
+SC='Landroid/content/Intent;->setClassName(Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;'
+g=0
+for rel in ('smali_classes3/n7/b.smali','smali_classes4/ui/u.smali'):
+    p=os.path.join(D,rel); s=open(p,encoding='utf-8').read()
+    pat=re.compile(r'invoke-virtual(/range)? (\{[^}]*\}), '+re.escape(SC))
+    g+=len(pat.findall(s))
+    s=pat.sub(lambda m:'invoke-static'+(m.group(1) or '')+' '+m.group(2)+', Lq5q/cam/Q;->galleria(Landroid/content/Intent;Ljava/lang/String;Ljava/lang/String;)Landroid/content/Intent;', s)
+    open(p,'w',encoding='utf-8').write(s)
+print('galleria', g)
