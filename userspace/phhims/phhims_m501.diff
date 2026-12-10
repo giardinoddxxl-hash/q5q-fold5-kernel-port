@@ -1,0 +1,237 @@
+diff --git a/app/jni/webrtc_aec_jni.cpp b/app/jni/webrtc_aec_jni.cpp
+index eea1461..6b3299b 100644
+--- a/app/jni/webrtc_aec_jni.cpp
++++ b/app/jni/webrtc_aec_jni.cpp
+@@ -9,6 +9,9 @@
+ #include <memory>
+ #include <mutex>
+ #include <vector>
++#include <cmath>
++#include <cstdlib>
++#include <sys/system_properties.h>
+ 
+ #include "api/echo_canceller3_config.h"
+ #include "api/echo_canceller3_factory.h"
+@@ -18,6 +21,10 @@
+ #include "audio_processing/high_pass_filter.h"
+ #include "resampler/push_sinc_resampler.h"
+ 
++#include <android/log.h>
++#include <atomic>
++std::atomic<bool> g_gate_enabled{true};  /* Q5Q-GATE: solo auricolare/vivavoce */
++
+ namespace {
+ 
+ constexpr int kPcmSampleBytes = sizeof(int16_t);
+@@ -70,8 +77,14 @@ class WebRtcEchoCanceler {
+     config.delay.use_external_delay_estimator = false;  /* Q5Q-AEC: ritardo stimato da AEC3 */
+     config.delay.default_delay = 5;
+     config.delay.delay_headroom_samples = 64;
+-    config.filter.main.length_blocks = 20;
+-    config.filter.shadow.length_blocks = 20;
++    config.filter.main.length_blocks = 30;   /* Q5Q-AEC M501: coda d'eco piu' lunga (vivavoce) */
++    config.filter.shadow.length_blocks = 30;
++    config.delay.num_filters = 10;            /* ricerca del ritardo fino a ~1 s */
++    config.suppressor.normal_tuning =
++        webrtc::EchoCanceller3Config::Suppressor::Tuning(
++            webrtc::EchoCanceller3Config::Suppressor::MaskingThresholds(.18f, .26f, .25f),
++            webrtc::EchoCanceller3Config::Suppressor::MaskingThresholds(.04f, .06f, .25f),
++            2.0f, 0.25f);
+     config.ep_strength.default_gain =
+         static_cast<float>(residual_echo_strength_percent) / 100.0f;
+     config.ep_strength.bounded_erl =
+@@ -122,7 +135,6 @@ class WebRtcEchoCanceler {
+       }
+ 
+       if (capture) {
+-        FeedNextRenderFrame();
+         if (!PrepareProcessingFrame(true)) {
+           return -5;
+         }
+@@ -142,7 +154,7 @@ class WebRtcEchoCanceler {
+         if (!PrepareProcessingFrame(false)) {
+           return -5;
+         }
+-        QueueRenderFrame();
++        ProcessRenderFrame();  /* Q5Q-AEC M501: riferimento subito ad AEC3 (buffer e ritardo interni) */
+       }
+     }
+ 
+@@ -229,6 +241,49 @@ class WebRtcEchoCanceler {
+     echo_control_->AnalyzeRender(render_audio_.get());
+     render_audio_->MergeFrequencyBands();
+     have_render_reference_ = true;
++    /* Q5Q-GATE: energia del parlato remoto, finestra di 500 ms (copre il ritardo dell'eco) */
++    double e = 0;
++    for (int16_t v : processing_pcm_) e += static_cast<double>(v) * v;
++    e /= std::max<size_t>(processing_pcm_.size(), 1);
++    render_hist_[render_hist_pos_] = e;
++    render_hist_pos_ = (render_hist_pos_ + 1) % kRenderHist;
++  }
++
++  static constexpr int kRenderHist = 50;
++  double render_hist_[kRenderHist] = {0};
++  int render_hist_pos_ = 0;
++  float gate_gain_ = 1.f;
++  int gate_check_ = 0;
++  float gate_floor_ = 0.1f;
++
++  int gate_frames_ = 0, gate_closed_ = 0;
++  void ApplyEchoGate() {
++    if (++gate_frames_ >= 500) {
++      __android_log_print(ANDROID_LOG_DEBUG, "Q5Q-GATE", "gate: attenuato %d%% del tempo, floor=%.3f attivo=%d",
++                          gate_closed_ * 100 / gate_frames_, gate_floor_, g_gate_enabled.load() ? 1 : 0);
++      gate_frames_ = 0; gate_closed_ = 0;
++    }
++    if (!g_gate_enabled.load()) { gate_gain_ = 1.f; return; }
++    if ((gate_check_++ % 100) == 0) {          /* rilegge la proprieta' ogni secondo */
++      char v[PROP_VALUE_MAX] = {0};
++      int db = 40;
++      if (__system_property_get("persist.phh.ims.echo_gate_db", v) > 0) db = atoi(v);
++      db = std::max(0, std::min(db, 40));
++      gate_floor_ = std::pow(10.f, -db / 20.f);
++    }
++    double peak = 0;
++    for (double x : render_hist_) peak = std::max(peak, x);
++    double out = 0;
++    for (int16_t x : processing_pcm_) out += static_cast<double>(x) * x;
++    out /= std::max<size_t>(processing_pcm_.size(), 1);
++    /* remoto attivo (> ~-40 dBFS) e uscita debole rispetto al remoto = eco residua */
++    const bool far_active = peak > 1.0e5;
++    const bool near_dominant = out > peak * 0.5 && out > 2.0e5;
++    const float target = (far_active && !near_dominant) ? gate_floor_ : 1.f;
++    gate_gain_ += (target < gate_gain_) ? (target - gate_gain_) * 0.5f : (target - gate_gain_) * 0.35f;
++    if (gate_gain_ < 0.5f) gate_closed_++;
++    if (gate_gain_ > 0.999f) return;
++    for (int16_t& x : processing_pcm_) x = static_cast<int16_t>(x * gate_gain_);
+   }
+ 
+   void ProcessCaptureFrame(int delay_ms) {
+@@ -256,6 +311,7 @@ class WebRtcEchoCanceler {
+         processing_pcm_.data(),
+         capture_frame_.data(),
+         static_cast<size_t>(processing_frame_samples_) * kPcmSampleBytes);
++    ApplyEchoGate();
+   }
+ 
+   const int input_sample_rate_hz_;
+@@ -365,3 +421,8 @@ Java_me_phh_sip_SipEchoCanceler_nativeDestroy(
+ 
+   delete FromHandle(handle);
+ }
++
++extern "C" JNIEXPORT void JNICALL
++Java_me_phh_sip_SipEchoGate_nativeSetEnabled(JNIEnv*, jclass, jboolean enabled) {
++  g_gate_enabled.store(enabled == JNI_TRUE);
++}
+diff --git a/app/src/main/java/me/phh/sip/SipAudioRecordRouting.kt b/app/src/main/java/me/phh/sip/SipAudioRecordRouting.kt
+index a02b761..8752c39 100644
+--- a/app/src/main/java/me/phh/sip/SipAudioRecordRouting.kt
++++ b/app/src/main/java/me/phh/sip/SipAudioRecordRouting.kt
+@@ -8,23 +8,53 @@ import android.media.AudioRecord
+ import android.telephony.Rlog
+ 
+ object SipAudioRecordRouting {
++    private fun inputTypeFor(outputType: Int?): Int = when (outputType) {
++        AudioDeviceInfo.TYPE_BLUETOOTH_SCO -> AudioDeviceInfo.TYPE_BLUETOOTH_SCO
++        AudioDeviceInfo.TYPE_BLE_HEADSET -> AudioDeviceInfo.TYPE_BLE_HEADSET
++        AudioDeviceInfo.TYPE_WIRED_HEADSET -> AudioDeviceInfo.TYPE_WIRED_HEADSET
++        AudioDeviceInfo.TYPE_USB_HEADSET -> AudioDeviceInfo.TYPE_USB_HEADSET
++        else -> AudioDeviceInfo.TYPE_BUILTIN_MIC
++    }
++
++    /** Q5Q M501: microfono scelto secondo il dispositivo della chiamata (BT, cuffie, telefono). */
++    private fun pin(logTag: String, audioManager: AudioManager, audioRecord: AudioRecord, comm: AudioDeviceInfo?) {
++        SipEchoGate.forRoute(comm?.type)
++        val inputs = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)
++        val want = inputTypeFor(comm?.type)
++        val dev = inputs.firstOrNull { it.type == want && (comm == null || want == AudioDeviceInfo.TYPE_BUILTIN_MIC || it.address == comm.address) }
++            ?: inputs.firstOrNull { it.type == want }
++            ?: inputs.firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
++        if (dev != null) {
++            // Il microfono del telefono resta fissato (evita il percorso PCM del baseband muto per l'IMS software).
++            audioRecord.preferredDevice = dev
++            Rlog.d(logTag, "AudioRecord preferredDevice: type=${dev.type} id=${dev.id} name=${dev.productName} call=${comm?.type}")
++        } else {
++            Rlog.w(logTag, "AudioRecord: nessun microfono adatto, instradamento predefinito")
++        }
++    }
++
+     fun pinBuiltinMic(
+         logTag: String,
+         context: Context,
+         audioRecord: AudioRecord,
+     ): AudioManager {
+-        // Pin capture to the built-in mic so the Samsung HAL cannot reroute it to
+-        // the baseband PCM path (pcmC0D110c) that produces silence for software IMS.
+-        // setPreferredDevice overrides HAL source-based routing while keeping
+-        // VOICE_COMMUNICATION semantics (call-mode output path stays correct).
+         val audioManager = context.getSystemService(AudioManager::class.java)
+-        val builtinMic = audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)
+-            .firstOrNull { it.type == AudioDeviceInfo.TYPE_BUILTIN_MIC }
+-        if (builtinMic != null) {
+-            audioRecord.preferredDevice = builtinMic
+-            Rlog.d(logTag, "AudioRecord preferredDevice set to builtin mic: id=${builtinMic.id} name=${builtinMic.productName}")
+-        } else {
+-            Rlog.w(logTag, "AudioRecord: no TYPE_BUILTIN_MIC found, proceeding without preferredDevice")
++        pin(logTag, audioManager, audioRecord, audioManager.communicationDevice)
++        // Cambio di dispositivo durante la chiamata (cuffie BT collegate/scollegate, vivavoce...)
++        val listener = object : AudioManager.OnCommunicationDeviceChangedListener {
++            override fun onCommunicationDeviceChanged(device: AudioDeviceInfo?) {
++                if (audioRecord.state != AudioRecord.STATE_INITIALIZED) {
++                    try { audioManager.removeOnCommunicationDeviceChangedListener(this) } catch (_: Throwable) {}
++                    return
++                }
++                try { pin(logTag, audioManager, audioRecord, device) } catch (t: Throwable) {
++                    Rlog.w(logTag, "AudioRecord re-pin failed", t)
++                    try { audioManager.removeOnCommunicationDeviceChangedListener(this) } catch (_: Throwable) {}
++                }
++            }
++        }
++        try { audioManager.addOnCommunicationDeviceChangedListener(context.mainExecutor, listener) } catch (t: Throwable) {
++            Rlog.w(logTag, "listener dispositivo di chiamata non registrato", t)
+         }
+         return audioManager
+     }
+diff --git a/app/src/main/java/me/phh/sip/SipEchoCanceler.kt b/app/src/main/java/me/phh/sip/SipEchoCanceler.kt
+index c121053..8f3423a 100644
+--- a/app/src/main/java/me/phh/sip/SipEchoCanceler.kt
++++ b/app/src/main/java/me/phh/sip/SipEchoCanceler.kt
+@@ -142,3 +142,21 @@ internal class SipEchoCanceler(
+ 
+     private external fun nativeDestroy(handle: Long)
+ }
++
++
++/** Q5Q M501: cancello d'eco attivo solo su auricolare e vivavoce (con cuffie non c'e' eco acustico). */
++object SipEchoGate {
++    init {
++        System.loadLibrary("webrtc_aec_jni")
++    }
++
++    @JvmStatic
++    external fun nativeSetEnabled(enabled: Boolean)
++
++    fun forRoute(outputType: Int?) {
++        val on = outputType == null ||
++            outputType == android.media.AudioDeviceInfo.TYPE_BUILTIN_EARPIECE ||
++            outputType == android.media.AudioDeviceInfo.TYPE_BUILTIN_SPEAKER
++        try { nativeSetEnabled(on) } catch (_: Throwable) {}
++    }
++}
+diff --git a/app/src/main/java/me/phh/sip/SipEchoCancellationSession.kt b/app/src/main/java/me/phh/sip/SipEchoCancellationSession.kt
+index f9bd059..292b608 100644
+--- a/app/src/main/java/me/phh/sip/SipEchoCancellationSession.kt
++++ b/app/src/main/java/me/phh/sip/SipEchoCancellationSession.kt
+@@ -21,9 +21,9 @@ internal class SipEchoCancellationSession(
+             "persist.phh.ims.webrtc_aec_strength_pct"
+         private const val DEFAULT_DELAY_MS = 20  // Q5Q-AEC: acceso di default (0 = spento)
+         private const val MAX_DELAY_MS = 500
+-        private const val DEFAULT_STRENGTH_PERCENT = 175
++        private const val DEFAULT_STRENGTH_PERCENT = 500
+         private const val MIN_STRENGTH_PERCENT = 100
+-        private const val MAX_STRENGTH_PERCENT = 300
++        private const val MAX_STRENGTH_PERCENT = 500
+         private const val METRICS_INTERVAL_FRAMES = 500L
+         const val CAPTURE_BYPASS = -1
+     }
