@@ -87,6 +87,78 @@ static void aggiungi(const char *pkg) {
     klog("nuovo gioco riconosciuto: %s (se aveva già avviato Vulkan, Reflex vale dal prossimo avvio)", pkg);
 }
 
+
+/* ---- M498: profili per gioco scelti nel Game Space (persist.sys.q5q.reflex.<pkg> = min | flu | off) ----
+ * Le righe generate finiscono con "#p" (il layer ignora le parole che non conosce). "off" mette il gioco
+ * negli esclusi e lo ricorda in profili_off.txt per poterlo togliere se il profilo cambia. */
+#define PROF_OFF "/data/misc/q5q/reflex/profili_off.txt"
+#define MAXPROF 64
+static char prof_pkg[MAXPROF][160], prof_val[MAXPROF][8]; static int nprof;
+static void prof_val_cb(void *c, const char *n, const char *v, uint32_t ser) {
+    (void)c; (void)ser;
+    const char *pre = "persist.sys.q5q.reflex.";
+    if (strncmp(n, pre, strlen(pre)) || nprof >= MAXPROF) return;
+    snprintf(prof_pkg[nprof], sizeof prof_pkg[0], "%s", n + strlen(pre));
+    snprintf(prof_val[nprof], sizeof prof_val[0], "%s", v);
+    nprof++;
+}
+static void prof_cb(const prop_info *pi, void *u) { (void)u; __system_property_read_callback(pi, prof_val_cb, NULL); }
+static const char *prof_di(const char *pkg) {
+    for (int i = 0; i < nprof; i++) if (!strcmp(prof_pkg[i], pkg)) return prof_val[i];
+    return NULL;
+}
+/* riscrive "file" togliendo le righe di pkg (o quelle "#p") e aggiungendo extra; rename atomico; 1 se cambiato */
+static int riscrivi(const char *file, int (*togli)(const char *riga, const char *p), const char *extra) {
+    char vecchio[16384] = "", nuovo[16384] = ""; size_t nv = 0, nn = 0;
+    FILE *f = fopen(file, "r");
+    if (f) { nv = fread(vecchio, 1, sizeof vecchio - 1, f); vecchio[nv] = 0; fclose(f); }
+    char *sv = NULL, copia[16384]; snprintf(copia, sizeof copia, "%s", vecchio);
+    for (char *r = strtok_r(copia, "\n", &sv); r; r = strtok_r(NULL, "\n", &sv)) {
+        char p[200] = ""; sscanf(r, "%199s", p);
+        if (togli(r, p)) continue;
+        nn += snprintf(nuovo + nn, sizeof nuovo - nn, "%s\n", r);
+        if (nn >= sizeof nuovo) return 0;
+    }
+    if (extra && *extra) nn += snprintf(nuovo + nn, sizeof nuovo - nn, "%s", extra);
+    if (nn >= sizeof nuovo || !strcmp(nuovo, vecchio)) return 0;
+    char tmp[256]; snprintf(tmp, sizeof tmp, "%s.nuovo", file);
+    f = fopen(tmp, "w"); if (!f) return 0;
+    fwrite(nuovo, 1, nn, f); fclose(f); chmod(tmp, 0644);
+    return rename(tmp, file) == 0;
+}
+static int togli_lista(const char *r, const char *p) {
+    if (strstr(r, "#p")) return 1;                                   /* righe di profilo: rigenerate */
+    return prof_di(p) != NULL;                                         /* gioco con profilo: la riga la rigeneriamo noi */
+}
+static int togli_off(const char *r, const char *p) { (void)r; (void)p; return 1; }   /* profili_off.txt riscritto per intero */
+static int togli_esclusi_vecchi(const char *r, const char *p) {
+    (void)r;
+    if (!in_file(PROF_OFF, p)) return 0;                              /* escluso per altri motivi: resta */
+    const char *v = prof_di(p); return !v || strcmp(v, "off");
+}
+static void sincronizza_profili(void) {
+    nprof = 0; __system_property_foreach(prof_cb, NULL);
+    char extra[8192] = "", extra_off[8192] = ""; size_t ne = 0, no = 0;
+    for (int i = 0; i < nprof; i++) {
+        /* bilanciato ("" o "bil") = riga semplice: il gioco resta nella lista (serve ai giochi ANGLE senza motore riconosciuto) */
+        const char *v = prof_val[i], *opz = !strcmp(v, "min") ? "margine=1.0" : !strcmp(v, "flu") ? "misura" : strcmp(v, "off") ? "" : NULL;
+        if (opz && ne < sizeof extra - 200) ne += snprintf(extra + ne, sizeof extra - ne, "%s %s #p\n", prof_pkg[i], opz);
+        if (!strcmp(v, "off") && no < sizeof extra_off - 200) no += snprintf(extra_off + no, sizeof extra_off - no, "%s\n", prof_pkg[i]);
+    }
+    int c = riscrivi(LISTA, togli_lista, extra);
+    /* esclusi: toglie quelli che avevamo messo noi e non sono piu' "off", poi aggiunge gli "off" mancanti */
+    char add[8192] = ""; size_t na = 0;
+    for (int i = 0; i < nprof; i++) if (!strcmp(prof_val[i], "off") && !in_file(ESCLUSI, prof_pkg[i]) && na < sizeof add - 200)
+        na += snprintf(add + na, sizeof add - na, "%s\n", prof_pkg[i]);
+    c |= riscrivi(ESCLUSI, togli_esclusi_vecchi, add);
+    char add2[8192] = ""; size_t n2 = 0;
+    for (int i = 0; i < nprof; i++) if (!strcmp(prof_val[i], "off") && !in_file(D "fold_reflex_esclusi.txt", prof_pkg[i]) && n2 < sizeof add2 - 200)
+        n2 += snprintf(add2 + n2, sizeof add2 - n2, "%s\n", prof_pkg[i]);
+    c |= riscrivi(D "fold_reflex_esclusi.txt", togli_esclusi_vecchi, add2);
+    riscrivi(PROF_OFF, togli_off, extra_off);
+    if (c) klog("profili Game Space applicati (%d giochi con profilo)", nprof);
+}
+
 /* 1 gioco, 0 no, -1 anti-cheat */
 static int esamina(int pid) {
     char p[64]; snprintf(p, sizeof p, "/proc/%d/maps", pid);
@@ -215,6 +287,7 @@ int main(void) {
 
     while (!fine) {
         long long t = ms();
+        { static long long ult_prof; if (t - ult_prof > 3000) { ult_prof = t; sincronizza_profili(); } }
         if (access("/data/misc/q5q/reflex.off", F_OK) == 0) break;
 
         /* app in primo piano */
