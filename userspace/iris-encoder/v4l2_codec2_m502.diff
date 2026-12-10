@@ -1,0 +1,57 @@
+diff --git a/components/include/v4l2_codec2/components/VideoEncoder.h b/components/include/v4l2_codec2/components/VideoEncoder.h
+index eeb63c2..14f0b96 100644
+--- a/components/include/v4l2_codec2/components/VideoEncoder.h
++++ b/components/include/v4l2_codec2/components/VideoEncoder.h
+@@ -23,8 +23,8 @@ struct BitstreamBuffer;
+ class VideoEncoder {
+ public:
+     // Number of buffers on component delays.
+-    static constexpr size_t kInputBufferCount = 2;
+-    static constexpr size_t kOutputBufferCount = 2;
++    static constexpr size_t kInputBufferCount = 6;  // Q5Q M502: era 2 (latenza firmware Iris ~120 ms)
++    static constexpr size_t kOutputBufferCount = 6;  // Q5Q M502: era 2
+     static constexpr VideoPixelFormat kInputPixelFormat = VideoPixelFormat::NV12;
+ 
+     // The peak bitrate in function of the target bitrate, used when the bitrate mode is VBR.
+diff --git a/v4l2/V4L2Encoder.cpp b/v4l2/V4L2Encoder.cpp
+index 998636a..81db7af 100644
+--- a/v4l2/V4L2Encoder.cpp
++++ b/v4l2/V4L2Encoder.cpp
+@@ -7,6 +7,8 @@
+ 
+ #include <v4l2_codec2/v4l2/V4L2Encoder.h>
+ 
++#include <unistd.h>
++
+ #include <stdint.h>
+ #include <optional>
+ #include <vector>
+@@ -824,8 +826,26 @@ bool V4L2Encoder::enqueueInputBuffer(std::unique_ptr<InputFrame> frame) {
+         // right interface, including any necessary validation and potential alignment.
+         buffer->setPlaneDataOffset(0, planes[0].mOffset);
+         bytesUsed += planes[0].mOffset;
+-        // Workaround: filling length should not be needed. This is a bug of videobuf2 library.
+-        buffer->setPlaneSize(0, bytesUsed);
++        // Q5Q M502: iris (6.18) rifiuta il QBUF se la lunghezza dichiarata e' minore della
++        // sizeimage del driver (stride allineato a 128, righe a 32, totale a 4 KiB). Dichiariamo
++        // la dimensione reale del dmabuf e un bytesused almeno pari alla sizeimage.
++        size_t planeLength = bytesUsed;
++        {
++            auto fmt = mInputQueue->getFormat();
++            size_t need = fmt.first ? fmt.first->fmt.pix_mp.plane_fmt[0].sizeimage : 0;
++            need += planes[0].mOffset;
++            off_t dsz = lseek(fds[0], 0, SEEK_END);
++            lseek(fds[0], 0, SEEK_SET);
++            if (dsz > 0 && static_cast<size_t>(dsz) >= need) {
++                planeLength = static_cast<size_t>(dsz);
++                if (bytesUsed < need) bytesUsed = need;
++            } else {
++                static bool q5qWarned = false;
++                if (!q5qWarned) ALOGW("Q5Q: dmabuf %lld < sizeimage %zu", (long long)dsz, need);
++                q5qWarned = true;
++            }
++        }
++        buffer->setPlaneSize(0, planeLength);
+         buffer->setPlaneBytesUsed(0, bytesUsed);
+         // We only have one memory plane so we shall submit only one FD. The others are duplicates
+         // of the first one anyway.
