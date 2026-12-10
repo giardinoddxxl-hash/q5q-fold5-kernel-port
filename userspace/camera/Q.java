@@ -37,6 +37,12 @@ import java.util.WeakHashMap;
 public final class Q {
     private static final String T = "Q5QCam";
     static volatile int dett = 100, prof = 100, fuoco = -1;   // fuoco: -1 automatico, 0..100 (0 = infinito)
+    // M495: esposizione. ev in passi da 1/6 EV (-12..12); iso e tempo: -1 automatico, altrimenti indice nelle tabelle
+    static volatile int ev = 0, iso = -1, tempo = -1;
+    static volatile boolean griglia = false, livella = false;
+    static final int[] ISO = { 50, 64, 80, 100, 125, 160, 200, 250, 320, 400, 500, 640, 800, 1000, 1250, 1600, 2000, 2500, 3200 };
+    static final long[] TEMPO = { 125000L, 250000L, 500000L, 1000000L, 2000000L, 4000000L, 8000000L, 16666667L, 33333333L, 66666667L, 125000000L, 250000000L };
+    static final String[] TEMPO_T = { "1/8000", "1/4000", "1/2000", "1/1000", "1/500", "1/250", "1/125", "1/60", "1/30", "1/15", "1/8", "1/4" };
 
     private static CaptureRequest.Key<Integer> kSharp, kBokeh;
     private static boolean chiavi;
@@ -118,6 +124,20 @@ public final class Q {
                 } else if (appV != null) { rimetti(b, kBokeh); }
             } catch (Throwable t) { }
         }
+        // esposizione: compensazione con l'automatico, oppure ISO/tempo manuali
+        if (iso >= 0 || tempo >= 0) {
+            long t = TEMPO[tempo >= 0 ? tempo : 7];
+            metti(b, CaptureRequest.CONTROL_AE_MODE, CaptureRequest.CONTROL_AE_MODE_OFF);
+            metti(b, CaptureRequest.SENSOR_SENSITIVITY, ISO[iso >= 0 ? iso : 6]);
+            metti(b, CaptureRequest.SENSOR_EXPOSURE_TIME, t);
+            metti(b, CaptureRequest.SENSOR_FRAME_DURATION, Math.max(t, 33333333L));
+            rimetti(b, CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION);
+        } else {
+            rimetti(b, CaptureRequest.CONTROL_AE_MODE); rimetti(b, CaptureRequest.SENSOR_SENSITIVITY);
+            rimetti(b, CaptureRequest.SENSOR_EXPOSURE_TIME); rimetti(b, CaptureRequest.SENSOR_FRAME_DURATION);
+            if (ev != 0) metti(b, CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION, ev);
+            else rimetti(b, CaptureRequest.CONTROL_AE_EXPOSURE_COMPENSATION);
+        }
         // messa a fuoco manuale
         if (fuoco >= 0) {
             metti(b, CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_OFF);
@@ -196,10 +216,12 @@ public final class Q {
             if (prefs == null) {
                 prefs = a.getSharedPreferences("q5q_camera_pro", Context.MODE_PRIVATE);
                 dett = prefs.getInt("dett", 100); prof = prefs.getInt("prof", 100); fuoco = -1;
+                ev = prefs.getInt("ev", 0); iso = -1; tempo = -1;
+                griglia = prefs.getBoolean("griglia", false); livella = prefs.getBoolean("livella", false);
             }
             ViewGroup dec = (ViewGroup) a.getWindow().getDecorView();
             if (dec.findViewWithTag("q5q_pro") != null) return;
-            new Handler(Looper.getMainLooper()).postDelayed(() -> monta(a, dec), 600);
+            new Handler(Looper.getMainLooper()).postDelayed(() -> monta(a, dec, false), 600);
         } catch (Throwable t) { Log.w(T, "attach: " + t); }
     }
 
@@ -209,8 +231,9 @@ public final class Q {
         GradientDrawable g = new GradientDrawable(); g.setColor(col); g.setCornerRadius(dp(c, r)); return g;
     }
 
-    private static void monta(Activity a, ViewGroup dec) {
+    private static void monta(Activity a, ViewGroup dec, boolean aperto) {
         if (dec.findViewWithTag("q5q_pro") != null) return;
+        View vecchio = dec.findViewWithTag("q5q_sov"); if (vecchio != null) dec.removeView(vecchio);
         Context c = a;
         FrameLayout radice = new FrameLayout(c);
         radice.setTag("q5q_pro");
@@ -227,35 +250,85 @@ public final class Q {
         pill.setPadding(dp(c, 12), dp(c, 6), dp(c, 12), dp(c, 6));
         aggiornaPill(pill);
 
+        // contenitore con sfondo + contenuto scorrevole (lo schermo esterno e' stretto)
+        // altezza massima: dal bordo del pannello fino a 16 dp dal fondo, su qualunque schermo e orientamento
+        final int maxH = Math.max(dp(a, 160), a.getWindow().getDecorView().getHeight() - dp(a, 96) - dp(a, 16));
         LinearLayout pan = new LinearLayout(c);
         pan.setOrientation(LinearLayout.VERTICAL);
         pan.setBackground(fondo(c, 0xD9121418, 22));
-        pan.setPadding(dp(c, 18), dp(c, 14), dp(c, 18), dp(c, 12));
         pan.setVisibility(View.GONE);
         pan.setElevation(dp(c, 8));
         pan.setOnTouchListener((v, e) -> true);   // il tocco sul pannello non mette a fuoco la scena
+        android.widget.ScrollView sc = new android.widget.ScrollView(c) {
+            @Override protected void onMeasure(int w, int h) {
+                super.onMeasure(w, maxH > 0 ? View.MeasureSpec.makeMeasureSpec(maxH, View.MeasureSpec.AT_MOST) : h);
+            }
+        };
+        sc.setVerticalScrollBarEnabled(false);
+        LinearLayout cont = new LinearLayout(c);
+        cont.setOrientation(LinearLayout.VERTICAL);
+        cont.setPadding(dp(c, 18), dp(c, 14), dp(c, 18), dp(c, 12));
+        sc.addView(cont);
+        pan.addView(sc);
 
         TextView tit = new TextView(c);
         tit.setText("Fold Camera Pro");
         tit.setTextColor(Color.WHITE); tit.setTextSize(15);
         tit.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
-        pan.addView(tit);
+        cont.addView(tit);
 
-        cursore(c, pan, "Dettagli", 0, 200, dett, v -> v + "%", v -> { dett = v; salva("dett", v); aggiornaPill(pill); ripresenta(); });
-        cursore(c, pan, "Profondità ritratto", 0, 200, prof, v -> v + "%", v -> { prof = v; salva("prof", v); aggiornaPill(pill); ripresenta(); });
-        cursore(c, pan, "Messa a fuoco", -1, 100, fuoco,
+        Sovrapposto sov = new Sovrapposto(c);
+        sezione(c, cont, "Immagine");
+        cursore(c, cont, "Dettagli", 0, 200, dett, v -> v + "%", v -> { dett = v; salva("dett", v); aggiornaPill(pill); ripresenta(); });
+        cursore(c, cont, "Profondità ritratto", 0, 200, prof, v -> v + "%", v -> { prof = v; salva("prof", v); aggiornaPill(pill); ripresenta(); });
+        sezione(c, cont, "Esposizione");
+        cursore(c, cont, "Compensazione", -12, 12, ev,
+                v -> v == 0 ? "0 EV" : String.format(java.util.Locale.ITALY, "%+.1f EV", v / 6f),
+                v -> { ev = v; salva("ev", v); aggiornaPill(pill); ripresenta(); });
+        cursore(c, cont, "ISO", -1, ISO.length - 1, iso, v -> v < 0 ? "Auto" : String.valueOf(ISO[v]),
+                v -> { iso = v; aggiornaPill(pill); ripresenta(); });
+        cursore(c, cont, "Tempo di scatto", -1, TEMPO.length - 1, tempo, v -> v < 0 ? "Auto" : TEMPO_T[v] + " s",
+                v -> { tempo = v; aggiornaPill(pill); ripresenta(); });
+        sezione(c, cont, "Messa a fuoco");
+        cursore(c, cont, "Distanza", -1, 100, fuoco,
                 v -> v < 0 ? "Auto" : (v == 0 ? "∞" : (v >= 95 ? "Macro" : v + "%")),
                 v -> { fuoco = v; aggiornaPill(pill); ripresenta(); });
+        sezione(c, cont, "Composizione");
+        LinearLayout tog = new LinearLayout(c); tog.setOrientation(LinearLayout.HORIZONTAL);
+        tog.addView(chip(c, "Griglia", griglia, on -> { griglia = on; prefs.edit().putBoolean("griglia", on).apply(); sov.aggiorna(); }));
+        tog.addView(chip(c, "Livella", livella, on -> { livella = on; prefs.edit().putBoolean("livella", on).apply(); sov.aggiorna(); }));
+        cont.addView(tog);
+        sezione(c, cont, "Preset (tocca per usare, tieni premuto per salvare)");
+        LinearLayout pre = new LinearLayout(c); pre.setOrientation(LinearLayout.HORIZONTAL);
+        for (int i = 1; i <= 3; i++) {
+            final String k = "preset" + i;
+            TextView p = chipTesto(c, "P" + i, prefs.contains(k));
+            p.setOnClickListener(v -> {
+                String val = prefs.getString(k, null);
+                if (val == null) { avviso(c, "P" + k.charAt(6) + " vuoto: tienilo premuto per salvare"); return; }
+                String[] x = val.split(",");
+                try { dett = Integer.parseInt(x[0]); prof = Integer.parseInt(x[1]); ev = Integer.parseInt(x[2]);
+                      iso = Integer.parseInt(x[3]); tempo = Integer.parseInt(x[4]); fuoco = Integer.parseInt(x[5]); } catch (Throwable t) { return; }
+                salva("dett", dett); salva("prof", prof); salva("ev", ev);
+                radice.removeAllViews(); dec.removeView(radice); monta(a, dec, true); ripresenta();
+            });
+            p.setOnLongClickListener(v -> {
+                prefs.edit().putString(k, dett + "," + prof + "," + ev + "," + iso + "," + tempo + "," + fuoco).apply();
+                ((TextView) v).setTextColor(Color.WHITE); avviso(c, "Salvato in P" + k.charAt(6)); return true;
+            });
+            pre.addView(p);
+        }
+        cont.addView(pre);
 
         TextView reset = new TextView(c);
-        reset.setText("Ripristina");
+        reset.setText("Ripristina tutto");
         reset.setTextColor(0xFF8AB4FF); reset.setTextSize(13);
-        reset.setPadding(0, dp(c, 8), 0, dp(c, 2));
+        reset.setPadding(0, dp(c, 12), 0, dp(c, 2));
         reset.setOnClickListener(v -> {
-            dett = 100; prof = 100; fuoco = -1; salva("dett", 100); salva("prof", 100);
-            radice.removeAllViews(); dec.removeView(radice); monta(a, dec); ripresenta();
+            dett = 100; prof = 100; fuoco = -1; ev = 0; iso = -1; tempo = -1; salva("dett", 100); salva("prof", 100); salva("ev", 0);
+            radice.removeAllViews(); dec.removeView(radice); monta(a, dec, true); ripresenta();
         });
-        pan.addView(reset);
+        cont.addView(reset);
 
         pill.setOnClickListener(v -> {
             boolean apri = pan.getVisibility() != View.VISIBLE;
@@ -264,18 +337,96 @@ public final class Q {
             if (apri) pan.animate().alpha(1f).setDuration(140).start();
         });
 
-        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
-        lp.leftMargin = dp(c, 16); lp.topMargin = dp(c, 64);
+        // PRO al centro in alto: non copre le icone di flash/risoluzione in nessun orientamento
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        lp.topMargin = dp(c, 56);
         radice.addView(pill, lp);
-        FrameLayout.LayoutParams lp2 = new FrameLayout.LayoutParams(dp(c, 300), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.START);
-        lp2.leftMargin = dp(c, 16); lp2.topMargin = dp(c, 104);
+        FrameLayout.LayoutParams lp2 = new FrameLayout.LayoutParams(dp(c, 300), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        lp2.topMargin = dp(c, 96);
         radice.addView(pan, lp2);
+        if (aperto) pan.setVisibility(View.VISIBLE);
+        dec.addView(sov, 0 < dec.getChildCount() ? dec.getChildCount() : 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
-        dec.addView(radice, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        dec.addView(radice, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+    }
+
+
+    private static void sezione(Context c, LinearLayout pan, String t) {
+        TextView v = new TextView(c); v.setText(t.toUpperCase(java.util.Locale.ITALY));
+        v.setTextColor(0x99FFFFFF); v.setTextSize(10); v.setLetterSpacing(0.1f);
+        v.setPadding(0, dp(c, 14), 0, 0); pan.addView(v);
+    }
+
+    interface Bool { void on(boolean b); }
+
+    private static TextView chipTesto(Context c, String t, boolean attivo) {
+        TextView v = new TextView(c); v.setText(t); v.setTextSize(13); v.setGravity(Gravity.CENTER);
+        v.setTextColor(attivo ? Color.WHITE : 0x88FFFFFF);
+        v.setBackground(fondo(c, 0x33FFFFFF, 16));
+        v.setPadding(dp(c, 14), dp(c, 7), dp(c, 14), dp(c, 7));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = dp(c, 8); lp.topMargin = dp(c, 8); v.setLayoutParams(lp);
+        return v;
+    }
+
+    private static TextView chip(Context c, String t, boolean on, Bool su) {
+        TextView v = chipTesto(c, t, true);
+        final boolean[] st = { on };
+        Runnable stile = () -> { v.setBackground(fondo(c, st[0] ? 0xFF3D7BFF : 0x33FFFFFF, 16)); };
+        stile.run();
+        v.setOnClickListener(x -> { st[0] = !st[0]; stile.run(); su.on(st[0]); });
+        return v;
+    }
+
+    private static void avviso(Context c, String t) { android.widget.Toast.makeText(c, t, android.widget.Toast.LENGTH_SHORT).show(); }
+
+    /** griglia dei terzi e livella sopra l'anteprima (non intercetta i tocchi) */
+    static final class Sovrapposto extends View implements android.hardware.SensorEventListener {
+        private final android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        private float rollio; private boolean ascolta;
+        Sovrapposto(Context c) { super(c); setTag("q5q_sov"); setWillNotDraw(false); setClickable(false); setFocusable(false); }
+        @Override public boolean onTouchEvent(MotionEvent e) { return false; }
+        void aggiorna() { senso(livella && isAttachedToWindow()); invalidate(); }
+        private void senso(boolean on) {
+            android.hardware.SensorManager sm = (android.hardware.SensorManager) getContext().getSystemService(Context.SENSOR_SERVICE);
+            if (sm == null) return;
+            if (on && !ascolta) {
+                android.hardware.Sensor g = sm.getDefaultSensor(android.hardware.Sensor.TYPE_GRAVITY);
+                if (g == null) g = sm.getDefaultSensor(android.hardware.Sensor.TYPE_ACCELEROMETER);
+                if (g != null) ascolta = sm.registerListener(this, g, android.hardware.SensorManager.SENSOR_DELAY_UI);
+            } else if (!on && ascolta) { sm.unregisterListener(this); ascolta = false; }
+        }
+        @Override protected void onAttachedToWindow() { super.onAttachedToWindow(); senso(livella); }
+        @Override protected void onDetachedFromWindow() { senso(false); super.onDetachedFromWindow(); }
+        @Override protected void onWindowVisibilityChanged(int v) { super.onWindowVisibilityChanged(v); senso(livella && v == VISIBLE); }
+        @Override public void onSensorChanged(android.hardware.SensorEvent e) {
+            int rot = getDisplay() != null ? getDisplay().getRotation() : 0;
+            float x = e.values[0], y = e.values[1];
+            float ang = (float) Math.toDegrees(Math.atan2(x, y));            // 0 = telefono dritto in verticale
+            ang -= rot * 90f;
+            while (ang > 45f) ang -= 90f; while (ang < -45f) ang += 90f;      // vale anche in orizzontale
+            if (Math.abs(ang - rollio) > 0.2f) { rollio = ang; invalidate(); }
+        }
+        @Override public void onAccuracyChanged(android.hardware.Sensor s, int a) { }
+        @Override protected void onDraw(android.graphics.Canvas cv) {
+            int w = getWidth(), h = getHeight();
+            if (griglia) {
+                p.setColor(0x66FFFFFF); p.setStrokeWidth(Math.max(1f, getResources().getDisplayMetrics().density));
+                for (int i = 1; i < 3; i++) { cv.drawLine(w * i / 3f, 0, w * i / 3f, h, p); cv.drawLine(0, h * i / 3f, w, h * i / 3f, p); }
+            }
+            if (livella) {
+                boolean dritto = Math.abs(rollio) < 1.0f;
+                float d = getResources().getDisplayMetrics().density, L = Math.min(w, h) * 0.18f, cx = w / 2f, cy = h / 2f;
+                p.setStrokeWidth(2.5f * d); p.setColor(dritto ? 0xFF4CD964 : 0xCCFFFFFF);
+                cv.save(); cv.rotate(-rollio, cx, cy); cv.drawLine(cx - L, cy, cx - L * 0.25f, cy, p); cv.drawLine(cx + L * 0.25f, cy, cx + L, cy, p); cv.restore();
+                p.setColor(0x88FFFFFF); p.setStrokeWidth(1.2f * d);
+                cv.drawLine(cx - L * 1.15f, cy, cx - L * 1.05f, cy, p); cv.drawLine(cx + L * 1.05f, cy, cx + L * 1.15f, cy, p);
+            }
+        }
     }
 
     private static void aggiornaPill(TextView p) {
-        boolean mod = dett != 100 || prof != 100 || fuoco >= 0;
+        boolean mod = dett != 100 || prof != 100 || fuoco >= 0 || ev != 0 || iso >= 0 || tempo >= 0;
         p.setTextColor(mod ? 0xFFFFD54F : Color.WHITE);
     }
 

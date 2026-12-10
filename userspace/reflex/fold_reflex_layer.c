@@ -52,7 +52,8 @@ static struct {
     int tutte;         /* attivo per la modalita' tutte le app */
     float margine_ms;  /* margine sopra la latenza minima osservata */
     char nome[128];
-} cfg = { 0, 1, 0, 0.0f, 0, 0, 1.0f, "" };
+    int misura;        /* M495: misura senza pausa JIT (confronto) */
+} cfg = { 0, 1, 0, 0.0f, 0, 0, 1.0f, "", 0 };
 
 static pthread_once_t cfg_once = PTHREAD_ONCE_INIT;
 
@@ -63,6 +64,7 @@ static void leggi_opzioni(const char *s) {
         if (!strcmp(t, "mailbox")) cfg.mailbox = 1;
         else if (!strcmp(t, "fifo")) cfg.mailbox = 0;
         else if (!strcmp(t, "nopacing")) cfg.pacing = 0;
+        else if (!strcmp(t, "misura")) cfg.misura = 1;
         else if (!strncmp(t, "lod=", 4)) cfg.lod = strtof(t + 4, NULL);
         else if (!strncmp(t, "aniso=", 6)) cfg.aniso = atoi(t + 6);
         else if (!strncmp(t, "margine=", 8)) cfg.margine_ms = strtof(t + 8, NULL);
@@ -174,7 +176,7 @@ typedef struct {
     uint64_t ritorno;          /* quando abbiamo restituito il controllo al gioco */
     int64_t lavoro;            /* tempo di lavoro del gioco per frame (massimo che decade) */
     /* statistiche */
-    uint64_t st_t0; uint32_t st_n; double st_lat; uint32_t st_salti; double st_pausa; double st_marg; uint32_t st_coda;
+    uint32_t st_sv, st_jit, dopo_svuota, st_cpu, st_gpu; double st_cpumax, st_cpusum; uint64_t st_t0; uint32_t st_n; double st_lat; uint32_t st_salti; double st_pausa; double st_marg; uint32_t st_coda;
 } Swap;
 
 typedef struct {
@@ -542,7 +544,15 @@ static void aggiorna_pacing(Dev *d, Swap *s) {
             s->w_n = 0; s->w_salti = 0;
         }
         if (s->spento) s->spento--;
-        if (coda && !s->calma) { s->svuota = 1; s->calma = 30; }   /* svuota al massimo ogni ~30 frame: meno scatti */
+        if (salto) { if (s->dopo_svuota) s->st_sv++; else if (s->pausa > 0) s->st_jit++; }
+        /* M495: tempo di CPU del gioco per questo frame (dal nostro ritorno al suo present, senza attese in acquire) */
+        if (ts && tc > ts) {
+            double cpu = ((int64_t)(tc - ts) - s->t_acq[slot]) / 1e6;
+            if (cpu > 0) { s->st_cpusum += cpu; if (cpu > s->st_cpumax) s->st_cpumax = cpu; }
+            if (salto) { if (cpu * 1e6 > P * 0.8) s->st_cpu++; else s->st_gpu++; }
+        }
+        if (s->dopo_svuota) s->dopo_svuota--;
+        if (coda && !s->calma) { s->svuota = 1; s->calma = 30; s->dopo_svuota = 3; }   /* svuota al massimo ogni ~30 frame: meno scatti */
         if (s->calma) s->calma--;
         int64_t lat = tc && t[i].actualPresentTime > tc ? (int64_t)(t[i].actualPresentTime - tc) : 0;
         int64_t li = ts && t[i].actualPresentTime > ts ? (int64_t)(t[i].actualPresentTime - ts) : 0;
@@ -552,16 +562,17 @@ static void aggiorna_pacing(Dev *d, Swap *s) {
     uint64_t now = ora_ns();
     if (!s->st_t0) s->st_t0 = now;
     if (now - s->st_t0 > 10000000000ull && s->st_n) {
-        LOGI("%s: inizio frame->schermo %.2fms, present->schermo %.2fms, necessario %.2fms, lavoro %.2fms, pausa JIT %.2fms, code %u, vsync persi %u su %u%s",
+        LOGI("%s: inizio frame->schermo %.2fms, present->schermo %.2fms, necessario %.2fms, lavoro %.2fms, pausa JIT %.2fms, code %u, vsync persi %u su %u (dopo svuota %u, con JIT %u; gioco lento %u, GPU/compositore %u; CPU gioco media %.2fms max %.2fms)%s",
              cfg.nome, s->st_marg / s->st_n, s->st_lat / s->st_n, s->N / 1e6, s->lavoro / 1e6, s->st_pausa / s->st_n,
-             s->st_coda, s->st_salti, s->st_n, s->spento ? " (JIT in pausa)" : "");
-        s->st_t0 = now; s->st_n = 0; s->st_lat = 0; s->st_pausa = 0; s->st_salti = 0; s->st_marg = 0; s->st_coda = 0;
+             s->st_coda, s->st_salti, s->st_n, s->st_sv, s->st_jit, s->st_cpu, s->st_gpu, s->st_cpusum / s->st_n, s->st_cpumax, s->spento ? " (JIT in pausa)" : "");
+        s->st_t0 = now; s->st_n = 0; s->st_lat = 0; s->st_pausa = 0; s->st_salti = 0; s->st_marg = 0; s->st_coda = 0; s->st_sv = 0; s->st_jit = 0; s->st_cpu = 0; s->st_gpu = 0; s->st_cpumax = 0; s->st_cpusum = 0;
     }
 }
 
 /* quanto aspettare da "now" perché il frame successivo arrivi giusto in tempo al vsync */
 static int64_t calcola_pausa(Swap *s, uint64_t now) {
     const int64_t P = (int64_t)s->periodo;
+    if (cfg.misura) { s->pausa = 0; s->svuota = 0; return 0; }
     if (!s->ultimo_actual || !s->N || now < s->ultimo_actual || s->spento || s->lavoro > P * 85 / 100) { s->pausa = 0; s->svuota = 0; return 0; }
     int64_t serve = s->N + (int64_t)(cfg.margine_ms * 1e6);
     int64_t pronto = (int64_t)(now - s->ultimo_actual) + serve;   /* se partissimo adesso */
