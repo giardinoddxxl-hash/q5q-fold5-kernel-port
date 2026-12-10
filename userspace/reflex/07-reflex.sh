@@ -62,12 +62,23 @@ case "$1" in
     echo "Reflex forzato su qualunque app (tranne sistema, anti-cheat ed esclusi). Vale per le app aperte da adesso."; exit 0;;
   solo-giochi) prepara; grep -vx '\*' $G > $G.n; mv -f $G.n $G; chmod 0644 $G
     echo "Reflex solo sui giochi riconosciuti. Vale dal prossimo avvio delle app."; exit 0;;
+  aggiorna)
+    # M494: installa una nuova versione del layer SENZA sovrascrivere il file in uso. Le app che hanno gia'
+    # caricato il layer tengono la copia vecchia (inode diverso) fino alla chiusura: niente crash.
+    [ -s "$2" ] || { echo "uso: aggiorna <file.so>"; exit 1; }
+    head -c 4 "$2" | grep -q "ELF" || { echo "non e' una libreria ELF"; exit 1; }
+    for dd in $R $D; do
+      cp "$2" $dd/libVkLayer_fold_latency.so.nuovo && chmod 0644 $dd/libVkLayer_fold_latency.so.nuovo &&
+      chcon u:object_r:system_file:s0 $dd/libVkLayer_fold_latency.so.nuovo 2>/dev/null
+      mv -f $dd/libVkLayer_fold_latency.so.nuovo $dd/libVkLayer_fold_latency.so || { echo "ERRORE in $dd"; exit 1; }
+    done
+    echo "layer aggiornato (sostituzione atomica): $(sha256sum $D/libVkLayer_fold_latency.so | cut -c1-16)"; exit 0;;
   off) touch $Q/reflex.off; setprop debug.vulkan.layers ""; pkill -f q5q_reflex; echo "Fold Reflex spento"; exit 0;;
   on) rm -f $Q/reflex.off; echo "Fold Reflex acceso: riavvia o esegui: sh $0"; sh $0; exit 0;;
 esac
 
 if [ -n "$1" ] && [ "$1" != giro ]; then
-  echo "comando sconosciuto: '$1'"; echo "usa: stato | tutte | solo-giochi | qualita | efficienza | normale | aggiungi <pacchetto> | togli <pacchetto> | off | on"; exit 1
+  echo "comando sconosciuto: '$1'"; echo "usa: stato | tutte | solo-giochi | qualita | efficienza | normale | aggiungi <pacchetto> | togli <pacchetto> | aggiorna <file.so> | off | on"; exit 1
 fi
 [ -e $Q/reflex.off ] && { setprop debug.vulkan.layers ""; exit 0; }
 [ -x $R/q5q_reflex ] || exit 0
