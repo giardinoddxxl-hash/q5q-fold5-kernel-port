@@ -1,0 +1,3407 @@
+diff --git a/drivers/clk/qcom/camcc-sm8550.c b/drivers/clk/qcom/camcc-sm8550.c
+index b8ece8a57..367c71f9e 100644
+--- a/drivers/clk/qcom/camcc-sm8550.c
++++ b/drivers/clk/qcom/camcc-sm8550.c
+@@ -1802,7 +1802,7 @@ static struct clk_branch cam_cc_camnoc_axi_clk = {
+ 
+ static struct clk_branch cam_cc_camnoc_dcd_xo_clk = {
+ 	.halt_reg = 0x13f18,
+-	.halt_check = BRANCH_HALT,
++	.halt_check = BRANCH_HALT_SKIP, /* Q5Q-M186 */
+ 	.clkr = {
+ 		.enable_reg = 0x13f18,
+ 		.enable_mask = BIT(0),
+@@ -1820,7 +1820,7 @@ static struct clk_branch cam_cc_camnoc_dcd_xo_clk = {
+ 
+ static struct clk_branch cam_cc_camnoc_xo_clk = {
+ 	.halt_reg = 0x13f1c,
+-	.halt_check = BRANCH_HALT,
++	.halt_check = BRANCH_HALT_SKIP, /* Q5Q-M186 */
+ 	.clkr = {
+ 		.enable_reg = 0x13f1c,
+ 		.enable_mask = BIT(0),
+@@ -3216,7 +3216,7 @@ static struct gdsc cam_cc_bps_gdsc = {
+ 	},
+ 	.pwrsts = PWRSTS_OFF_ON,
+ 	.parent = &cam_cc_titan_top_gdsc.pd,
+-	.flags = POLL_CFG_GDSCR | RETAIN_FF_ENABLE,
++	.flags = POLL_CFG_GDSCR | RETAIN_FF_ENABLE | HW_CTRL_TRIGGER, /* Q5Q M212 */
+ };
+ 
+ static struct gdsc cam_cc_ife_0_gdsc = {
+@@ -3268,7 +3268,7 @@ static struct gdsc cam_cc_ipe_0_gdsc = {
+ 	},
+ 	.pwrsts = PWRSTS_OFF_ON,
+ 	.parent = &cam_cc_titan_top_gdsc.pd,
+-	.flags = POLL_CFG_GDSCR | RETAIN_FF_ENABLE,
++	.flags = POLL_CFG_GDSCR | RETAIN_FF_ENABLE | HW_CTRL_TRIGGER, /* Q5Q M212 */
+ };
+ 
+ static struct gdsc cam_cc_sbi_gdsc = {
+@@ -3520,6 +3520,8 @@ static struct clk_alpha_pll *cam_cc_sm8550_plls[] = {
+ static u32 cam_cc_sm8550_critical_cbcrs[] = {
+ 	0x1419c, /* CAM_CC_GDSC_CLK */
+ 	0x142cc, /* CAM_CC_SLEEP_CLK */
++	0x13f1c, /* Q5Q-M168: CAM_CC_CAMNOC_XO_CLK */
++	0x13f18, /* Q5Q-M168: CAM_CC_CAMNOC_DCD_XO_CLK */
+ };
+ 
+ static const struct regmap_config cam_cc_sm8550_regmap_config = {
+diff --git a/drivers/clk/qcom/dispcc-sm8550.c b/drivers/clk/qcom/dispcc-sm8550.c
+index 9fb95a9aa..dcd0bc9ab 100644
+--- a/drivers/clk/qcom/dispcc-sm8550.c
++++ b/drivers/clk/qcom/dispcc-sm8550.c
+@@ -816,7 +816,7 @@ static struct clk_branch disp_cc_mdss_accu_clk = {
+ 
+ static struct clk_branch disp_cc_mdss_ahb1_clk = {
+ 	.halt_reg = 0xa020,
+-	.halt_check = BRANCH_HALT,
++	.halt_check = BRANCH_HALT_SKIP, /* Q5Q-M186 */
+ 	.clkr = {
+ 		.enable_reg = 0xa020,
+ 		.enable_mask = BIT(0),
+@@ -1630,7 +1630,7 @@ static struct gdsc mdss_gdsc = {
+ 		.name = "mdss_gdsc",
+ 	},
+ 	.pwrsts = PWRSTS_OFF_ON,
+-	.flags = POLL_CFG_GDSCR | HW_CTRL | RETAIN_FF_ENABLE,
++	.flags = POLL_CFG_GDSCR | HW_CTRL | RETAIN_FF_ENABLE | ALWAYS_ON,	/* Q5Q-M177: mai spento, al resume restava bloccato */
+ };
+ 
+ static struct gdsc q5q_mdss_rsc_gdsc = {
+@@ -1639,7 +1639,7 @@ static struct gdsc q5q_mdss_rsc_gdsc = {
+ 		.name = "mdss_gdsc",
+ 	},
+ 	.pwrsts = PWRSTS_OFF_ON,
+-	.flags = POLL_CFG_GDSCR | RETAIN_FF_ENABLE | HW_CTRL_TRIGGER,
++	.flags = POLL_CFG_GDSCR | RETAIN_FF_ENABLE | HW_CTRL_TRIGGER | ALWAYS_ON,	/* Q5Q-M177: mai spento, al resume restava bloccato */
+ };
+ 
+ static struct gdsc mdss_int2_gdsc = {
+diff --git a/drivers/clk/qcom/gpucc-sm8550.c b/drivers/clk/qcom/gpucc-sm8550.c
+index 7486edf56..2408919c1 100644
+--- a/drivers/clk/qcom/gpucc-sm8550.c
++++ b/drivers/clk/qcom/gpucc-sm8550.c
+@@ -174,6 +174,11 @@ static const struct freq_tbl ftbl_gpu_cc_gmu_clk_src[] = {
+ 	F(19200000, P_BI_TCXO, 1, 0, 0),
+ 	F(220000000, P_GPU_CC_PLL1_OUT_MAIN, 2, 0, 0),
+ 	F(550000000, P_GPU_CC_PLL1_OUT_MAIN, 2, 0, 0),
++	/* Q5Q M289: livelli GMU estesi */
++	F(650000000, P_GPU_CC_PLL1_OUT_MAIN, 2, 0, 0),
++	F(750000000, P_GPU_CC_PLL1_OUT_MAIN, 2, 0, 0),
++	F(850000000, P_GPU_CC_PLL1_OUT_MAIN, 2, 0, 0),
++	F(910000000, P_GPU_CC_PLL1_OUT_MAIN, 2, 0, 0),
+ 	{ }
+ };
+ 
+@@ -320,7 +325,7 @@ static struct clk_branch gpu_cc_cx_ff_clk = {
+ 
+ static struct clk_branch gpu_cc_cx_gmu_clk = {
+ 	.halt_reg = 0x913c,
+-	.halt_check = BRANCH_HALT_VOTED,
++	.halt_check = BRANCH_HALT_SKIP, /* Q5Q-M186 */
+ 	.clkr = {
+ 		.enable_reg = 0x913c,
+ 		.enable_mask = BIT(0),
+@@ -338,7 +343,7 @@ static struct clk_branch gpu_cc_cx_gmu_clk = {
+ 
+ static struct clk_branch gpu_cc_cxo_clk = {
+ 	.halt_reg = 0x9144,
+-	.halt_check = BRANCH_HALT,
++	.halt_check = BRANCH_HALT_SKIP, /* Q5Q-M186 */
+ 	.clkr = {
+ 		.enable_reg = 0x9144,
+ 		.enable_mask = BIT(0),
+@@ -405,7 +410,7 @@ static struct clk_branch gpu_cc_hub_aon_clk = {
+ 
+ static struct clk_branch gpu_cc_hub_cx_int_clk = {
+ 	.halt_reg = 0x9148,
+-	.halt_check = BRANCH_HALT_VOTED,
++	.halt_check = BRANCH_HALT_SKIP, /* Q5Q-M186 */
+ 	.clkr = {
+ 		.enable_reg = 0x9148,
+ 		.enable_mask = BIT(0),
+diff --git a/drivers/cpufreq/cpufreq.c b/drivers/cpufreq/cpufreq.c
+index dccc2c677..2f648f5f4 100644
+--- a/drivers/cpufreq/cpufreq.c
++++ b/drivers/cpufreq/cpufreq.c
+@@ -805,12 +805,15 @@ static ssize_t show_cpuinfo_avg_freq(struct cpufreq_policy *policy,
+ /*
+  * show_scaling_governor - show the current policy for the specified CPU
+  */
++static bool q5q_walt_alias[NR_CPUS]; /* Q5Q-WALT-RD: chi ha scritto walt rilegge walt */
+ static ssize_t show_scaling_governor(struct cpufreq_policy *policy, char *buf)
+ {
+ 	if (policy->policy == CPUFREQ_POLICY_POWERSAVE)
+ 		return sysfs_emit(buf, "powersave\n");
+ 	else if (policy->policy == CPUFREQ_POLICY_PERFORMANCE)
+ 		return sysfs_emit(buf, "performance\n");
++	else if (policy->governor && q5q_walt_alias[policy->cpu % NR_CPUS] && !strcmp(policy->governor->name, "schedutil"))
++		return sysfs_emit(buf, "walt\n"); /* Q5Q-WALT-RD */
+ 	else if (policy->governor)
+ 		return sysfs_emit(buf, "%s\n", policy->governor->name);
+ 	return -EINVAL;
+@@ -828,6 +831,7 @@ static ssize_t store_scaling_governor(struct cpufreq_policy *policy,
+ 	ret = sscanf(buf, "%15s", str_governor);
+ 	if (ret != 1)
+ 		return -EINVAL;
++	q5q_walt_alias[policy->cpu % NR_CPUS] = !strcmp(str_governor, "walt"); /* Q5Q-WALT-RD */
+ 	if (!strcmp(str_governor, "walt")) /* Q5Q-WALT */
+ 		strscpy(str_governor, "schedutil", sizeof(str_governor));
+ 
+diff --git a/drivers/gpu/drm/scheduler/sched_entity.c b/drivers/gpu/drm/scheduler/sched_entity.c
+index fe174a485..f5557c3cb 100644
+--- a/drivers/gpu/drm/scheduler/sched_entity.c
++++ b/drivers/gpu/drm/scheduler/sched_entity.c
+@@ -97,7 +97,13 @@ int drm_sched_entity_init(struct drm_sched_entity *entity,
+ 			entity->priority = max_t(s32, (s32) sched_list[0]->num_rqs - 1,
+ 						 (s32) DRM_SCHED_PRIORITY_KERNEL);
+ 		}
+-		entity->rq = sched_list[0]->sched_rq[entity->priority];
++		{
++			u32 target_prio = sched_list[0]->num_rqs > 1 ?
++				sched_list[0]->num_rqs - 1 : 0;
++			if (target_prio == DRM_SCHED_PRIORITY_KERNEL && target_prio > 0)
++				target_prio--;
++			entity->rq = sched_list[0]->sched_rq[target_prio];
++		}
+ 	}
+ 
+ 	init_completion(&entity->entity_idle);
+@@ -111,6 +117,15 @@ int drm_sched_entity_init(struct drm_sched_entity *entity,
+ 	atomic_set(&entity->fence_seq, 0);
+ 	entity->fence_context = dma_fence_context_alloc(2);
+ 
++	/* Capture the owning process PID for cross-scheduler coupling.
++	 * get_task_pid() takes a reference on the pid struct -- safe even
++	 * if the process exits before entity_fini releases it.
++	 * The group_leader PID is used so that all threads of a process
++	 * share the same coupling identity (consistent with last_user).
++	 */
++	entity->infinity_pid = get_task_pid(current->group_leader,
++					    PIDTYPE_PID);
++
+ 	return 0;
+ }
+ EXPORT_SYMBOL(drm_sched_entity_init);
+@@ -245,6 +260,40 @@ static void drm_sched_entity_kill(struct drm_sched_entity *entity)
+ 	/* Make sure this entity is not used by the scheduler at the moment */
+ 	wait_for_completion(&entity->entity_idle);
+ 
++	/* Infinity: clear entity pointer on in-flight jobs under job_list_lock.
++	 * Must run AFTER entity_idle so that any job that was in the
++	 * pop_job -> set infinity_entity -> drm_sched_job_begin() window
++	 * is already in pending_list and is found by the scan.
++	 *
++	 * Multi-scheduler: scan ALL schedulers in the entity's sched_list
++	 * (or just the current one if sched_list is NULL / single), because
++	 * entity->rq may have switched since jobs were submitted.
++	 */
++	{
++		struct drm_gpu_scheduler **scan_scheds = NULL;
++		unsigned int n_scan = 0, i;
++
++		if (entity->sched_list) {
++			scan_scheds = entity->sched_list;
++			n_scan = entity->num_sched_list;
++		} else if (entity->rq) {
++			scan_scheds = &entity->rq->sched;
++			n_scan = 1;
++		}
++
++		for (i = 0; i < n_scan; i++) {
++			struct drm_gpu_scheduler *sched = scan_scheds[i];
++			struct drm_sched_job *job;
++
++			spin_lock(&sched->job_list_lock);
++			list_for_each_entry(job, &sched->pending_list, list) {
++				if (READ_ONCE(job->infinity_entity) == entity)
++					WRITE_ONCE(job->infinity_entity, NULL);
++			}
++			spin_unlock(&sched->job_list_lock);
++		}
++	}
++
+ 	/* The entity is guaranteed to not be used by the scheduler */
+ 	prev = rcu_dereference_check(entity->last_scheduled, true);
+ 	dma_fence_get(prev);
+@@ -343,6 +392,11 @@ void drm_sched_entity_fini(struct drm_sched_entity *entity)
+ 
+ 	dma_fence_put(rcu_dereference_check(entity->last_scheduled, true));
+ 	RCU_INIT_POINTER(entity->last_scheduled, NULL);
++
++	if (entity->infinity_pid) {
++		put_pid(entity->infinity_pid);
++		entity->infinity_pid = NULL;
++	}
+ }
+ EXPORT_SYMBOL(drm_sched_entity_fini);
+ 
+@@ -496,7 +550,7 @@ struct drm_sched_job *drm_sched_entity_pop_job(struct drm_sched_entity *entity)
+ 	 * Update the entity's location in the min heap according to
+ 	 * the timestamp of the next job, if any.
+ 	 */
+-	if (drm_sched_policy == DRM_SCHED_POLICY_FIFO) {
++	{
+ 		struct drm_sched_job *next;
+ 
+ 		next = drm_sched_entity_queue_peek(entity);
+@@ -506,7 +560,7 @@ struct drm_sched_job *drm_sched_entity_pop_job(struct drm_sched_entity *entity)
+ 			spin_lock(&entity->lock);
+ 			rq = entity->rq;
+ 			spin_lock(&rq->lock);
+-			drm_sched_rq_update_fifo_locked(entity, rq,
++			drm_sched_rq_update_vtime_locked(entity, rq,
+ 							next->submit_ts);
+ 			spin_unlock(&rq->lock);
+ 			spin_unlock(&entity->lock);
+@@ -552,7 +606,13 @@ void drm_sched_entity_select_rq(struct drm_sched_entity *entity)
+ 
+ 	spin_lock(&entity->lock);
+ 	sched = drm_sched_pick_best(entity->sched_list, entity->num_sched_list);
+-	rq = sched ? sched->sched_rq[entity->priority] : NULL;
++	{
++		u32 target_prio = sched && sched->num_rqs > 1 ?
++			sched->num_rqs - 1 : 0;
++		if (target_prio == DRM_SCHED_PRIORITY_KERNEL && target_prio > 0)
++			target_prio--;
++		rq = sched ? sched->sched_rq[target_prio] : NULL;
++	}
+ 	if (rq != entity->rq) {
+ 		drm_sched_rq_remove_entity(entity->rq, entity);
+ 		entity->rq = rq;
+@@ -619,8 +679,7 @@ void drm_sched_entity_push_job(struct drm_sched_job *sched_job)
+ 		spin_lock(&rq->lock);
+ 		drm_sched_rq_add_entity(rq, entity);
+ 
+-		if (drm_sched_policy == DRM_SCHED_POLICY_FIFO)
+-			drm_sched_rq_update_fifo_locked(entity, rq, submit_ts);
++		drm_sched_rq_update_vtime_locked(entity, rq, submit_ts);
+ 
+ 		spin_unlock(&rq->lock);
+ 		spin_unlock(&entity->lock);
+diff --git a/drivers/gpu/drm/scheduler/sched_internal.h b/drivers/gpu/drm/scheduler/sched_internal.h
+index 7ea5a6736..abd5988e2 100644
+--- a/drivers/gpu/drm/scheduler/sched_internal.h
++++ b/drivers/gpu/drm/scheduler/sched_internal.h
+@@ -4,12 +4,6 @@
+ #define _DRM_GPU_SCHEDULER_INTERNAL_H_
+ 
+ 
+-/* Used to choose between FIFO and RR job-scheduling */
+-extern int drm_sched_policy;
+-
+-#define DRM_SCHED_POLICY_RR    0
+-#define DRM_SCHED_POLICY_FIFO  1
+-
+ void drm_sched_wakeup(struct drm_gpu_scheduler *sched);
+ 
+ void drm_sched_rq_add_entity(struct drm_sched_rq *rq,
+@@ -17,7 +11,7 @@ void drm_sched_rq_add_entity(struct drm_sched_rq *rq,
+ void drm_sched_rq_remove_entity(struct drm_sched_rq *rq,
+ 				struct drm_sched_entity *entity);
+ 
+-void drm_sched_rq_update_fifo_locked(struct drm_sched_entity *entity,
++void drm_sched_rq_update_vtime_locked(struct drm_sched_entity *entity,
+ 				     struct drm_sched_rq *rq, ktime_t ts);
+ 
+ void drm_sched_entity_select_rq(struct drm_sched_entity *entity);
+diff --git a/drivers/gpu/drm/scheduler/sched_main.c b/drivers/gpu/drm/scheduler/sched_main.c
+index 3f138776d..06e75bc49 100644
+--- a/drivers/gpu/drm/scheduler/sched_main.c
++++ b/drivers/gpu/drm/scheduler/sched_main.c
+@@ -84,14 +84,7 @@
+ #define CREATE_TRACE_POINTS
+ #include "gpu_scheduler_trace.h"
+ 
+-int drm_sched_policy = DRM_SCHED_POLICY_FIFO;
+ 
+-/**
+- * DOC: sched_policy (int)
+- * Used to override default entities scheduling policy in a run queue.
+- */
+-MODULE_PARM_DESC(sched_policy, "Specify the scheduling policy for entities on a run-queue, " __stringify(DRM_SCHED_POLICY_RR) " = Round Robin, " __stringify(DRM_SCHED_POLICY_FIFO) " = FIFO (default).");
+-module_param_named(sched_policy, drm_sched_policy, int, 0444);
+ 
+ static u32 drm_sched_available_credits(struct drm_gpu_scheduler *sched)
+ {
+@@ -133,16 +126,183 @@ static bool drm_sched_can_queue(struct drm_gpu_scheduler *sched,
+ 	return drm_sched_available_credits(sched) >= s_job->credits;
+ }
+ 
+-static __always_inline bool drm_sched_entity_compare_before(struct rb_node *a,
+-							    const struct rb_node *b)
++static __always_inline bool
++drm_sched_entity_compare_vtime(struct rb_node *a,
++			       const struct rb_node *b)
+ {
+-	struct drm_sched_entity *ent_a =  rb_entry((a), struct drm_sched_entity, rb_tree_node);
+-	struct drm_sched_entity *ent_b =  rb_entry((b), struct drm_sched_entity, rb_tree_node);
++	struct drm_sched_entity *ent_a = rb_entry(a, struct drm_sched_entity, rb_tree_node);
++	struct drm_sched_entity *ent_b = rb_entry(b, struct drm_sched_entity, rb_tree_node);
+ 
+-	return ktime_before(ent_a->oldest_job_waiting, ent_b->oldest_job_waiting);
++	if (ent_a->cached_gpu_vtime != ent_b->cached_gpu_vtime)
++		return ent_a->cached_gpu_vtime < ent_b->cached_gpu_vtime;
++
++	return ktime_before(ent_a->oldest_job_waiting,
++			    ent_b->oldest_job_waiting);
+ }
+ 
+-static void drm_sched_rq_remove_fifo_locked(struct drm_sched_entity *entity,
++static inline u64 drm_sched_entity_calc_vtime(struct drm_sched_entity *entity)
++{
++	struct drm_sched_rq *rq = entity->rq;
++	u64 effective_total;
++	u64 vtime;
++
++	if (entity->gpu_time_total < rq->min_gpu_vtime) {
++		/*
++		 * Proportionally-scaled idle compensation.
++		 *
++		 * When an entity returns from idle, its gpu_time_total is
++		 * far behind min_gpu_vtime.  Rather than a fixed catch-up
++		 * bonus (which doesn't scale when min_gpu_vtime is large),
++		 * compute a weighted blend between the entity's actual
++		 * small total and the front's min_gpu_vtime.
++		 *
++		 * The blend factor (idle_ratio) is a function of actual
++		 * wall-clock idle time: 0 = fully active (no boost),
++		 * approaching 1 = idle for many half-lives (full boost).
++		 *
++		 *    idle_ratio = idle_ns / (idle_ns + HALFLIFE_NS)
++		 *    effective_total = gpu_total * (1 - idle_ratio)
++		 *                    + min_gpu_vtime * idle_ratio
++		 *
++		 * Implemented as 16.16 fixed-point to avoid floating point.
++		 * After 64+ half-lives (~2s) the entity gets its actual
++		 * gpu_time_total with no catch-up at all.
++		 */
++		u64 idle_ns;
++		u64 idle_ratio;
++
++		if (entity->gpu_time_last_active) {
++			ktime_t now = ktime_get();
++
++			idle_ns = ktime_to_ns(ktime_sub(now,
++					     entity->gpu_time_last_active));
++		} else {
++			idle_ns = 0;
++		}
++
++		if (idle_ns >= INFINITY_GPU_EMA_HALFLIFE_NS * 64ULL) {
++			effective_total = entity->gpu_time_total;
++		} else {
++			idle_ratio = div64_u64(idle_ns * (1ULL << 16),
++					       idle_ns +
++					       INFINITY_GPU_EMA_HALFLIFE_NS);
++
++			/* min_gpu_vtime only grows and never resets; the
++			 * plain multiply wraps u64 once min_gpu_vtime >=
++			 * 2^48 ns (~3.26 days of accumulated GPU time).
++			 * mul_u64_u32_div computes the products in 128-bit
++			 * intermediates, so the blend cannot overflow; each
++			 * truncated term keeps the result at most 1 ns below
++			 * the exact convex combination, far below vtime
++			 * ordering precision.
++			 */
++			effective_total =
++				mul_u64_u32_div(rq->min_gpu_vtime,
++						(u32)((1U << 16) - idle_ratio),
++						1U << 16) +
++				mul_u64_u32_div(entity->gpu_time_total,
++						(u32)idle_ratio, 1U << 16);
++		}
++
++		atomic64_inc(this_cpu_ptr(&infinity_gpu_idle_compensations));
++	} else {
++		effective_total = entity->gpu_time_total;
++	}
++
++	/* CPU-to-GPU cross-scheduler coupling.
++	 *
++	 * Read the owning task's CPU-side interactivity signals via the
++	 * entity's infinity_pid.  futex_waiting and low CPU EMA indicate
++	 * an interactive task whose GPU submissions should not be treated
++	 * as bulk load.  Reduce effective_total proportionally so the
++	 * entity gets a vtime advantage in the rbtree.
++	 *
++	 * Coupling boost is capped at effective_total (100% reduction).
++	 * RCU-safe: pid_task() under rcu_read_lock() returns NULL if the
++	 * task has exited, leaving effective_total unchanged.
++	 */
++	if (entity->infinity_pid) {
++		struct task_struct *p;
++		u64 coupling_boost = 0;
++
++		rcu_read_lock();
++		p = pid_task(entity->infinity_pid, PIDTYPE_PID);
++		if (p) {
++			/* Infinity: the infinity_pid resolves to the process
++			 * group leader; only fair-class, non-idle-policy
++			 * leaders participate in CPU-to-GPU coupling (see
++			 * infinity_is_interactive_candidate()).  Non-CFS
++			 * leaders keep coupling_boost == 0.
++			 */
++			if (infinity_is_interactive_candidate(p)) {
++				struct infinity_ctx *inf = task_infinity(p);
++				u64 cpu_ema = READ_ONCE(inf->ema);
++				bool futex = READ_ONCE(inf->futex_waiting);
++
++				if (futex)
++					coupling_boost += effective_total >> 1;
++
++				if (cpu_ema == 0)
++					coupling_boost += effective_total >> 1;
++
++				if (coupling_boost > effective_total)
++					coupling_boost = effective_total;
++			}
++		}
++		rcu_read_unlock();
++
++		if (coupling_boost)
++			atomic64_inc(this_cpu_ptr(&infinity_gpu_cpu_coupling_activations));
++
++		effective_total -= coupling_boost;
++	}
++
++	vtime = effective_total;
++
++	switch (entity->priority) {
++	case DRM_SCHED_PRIORITY_KERNEL:
++		vtime >>= 2;
++		break;
++	case DRM_SCHED_PRIORITY_HIGH:
++		break;
++	case DRM_SCHED_PRIORITY_NORMAL:
++		vtime = vtime * 3 / 2;
++		break;
++	case DRM_SCHED_PRIORITY_LOW:
++		vtime *= 3;
++		break;
++	default:
++		break;
++	}
++
++	if (entity->gpu_time_ema > 0) {
++		u64 ema_pct = div64_u64(entity->gpu_time_ema * 100ULL,
++					INFINITY_GPU_EMA_CLIMB_NS);
++		u64 boost = vtime * ema_pct / 100;
++
++		/* GPU job-type awareness: entities that submit jobs
++		 * frequently (every 1-8ms) follow a compositor-like
++		 * pattern -- many small, short-lived jobs.  These
++		 * should not be penalized as heavily as a compute
++		 * entity submitting large, infrequent jobs.
++		 *
++		 * Reduce the burst penalty by 25% when the submission
++		 * interval is under 8ms (INFINITY_GPU_FAST_SUBMIT_NS).
++		 * This gives a smoother desktop experience during GPU
++		 * compositing while keeping the full penalty for batch
++		 * workloads.
++		 */
++		if (entity->gpu_last_submit_interval > 0 &&
++		    entity->gpu_last_submit_interval < INFINITY_GPU_FAST_SUBMIT_NS)
++			boost -= boost >> 2;
++
++		vtime += boost >> 1;
++	}
++
++	return vtime;
++}
++
++static void drm_sched_rq_remove_vtime_locked(struct drm_sched_entity *entity,
+ 					    struct drm_sched_rq *rq)
+ {
+ 	if (!RB_EMPTY_NODE(&entity->rb_tree_node)) {
+@@ -151,24 +311,70 @@ static void drm_sched_rq_remove_fifo_locked(struct drm_sched_entity *entity,
+ 	}
+ }
+ 
+-void drm_sched_rq_update_fifo_locked(struct drm_sched_entity *entity,
++void drm_sched_rq_update_vtime_locked(struct drm_sched_entity *entity,
+ 				     struct drm_sched_rq *rq,
+ 				     ktime_t ts)
+ {
+-	/*
+-	 * Both locks need to be grabbed, one to protect from entity->rq change
+-	 * for entity from within concurrent drm_sched_entity_select_rq and the
+-	 * other to update the rb tree structure.
+-	 */
+ 	lockdep_assert_held(&entity->lock);
+ 	lockdep_assert_held(&rq->lock);
+ 
+-	drm_sched_rq_remove_fifo_locked(entity, rq);
+-
++	drm_sched_rq_remove_vtime_locked(entity, rq);
+ 	entity->oldest_job_waiting = ts;
+ 
++	/* Infinity: drain pending GPU time accounting from completed jobs.
++	 * atomic64_xchg with full barrier pairs with atomic64_add in
++	 * drm_sched_get_finished_job().  All gpu_time_total and gpu_time_ema
++	 * updates now happen under rq->lock -- no two-lock-domain race.
++	 */
++	{
++		u64 pending_ns = atomic64_xchg(&entity->pending_gpu_ns, 0);
++		u64 climb_ns;
++
++		if (pending_ns) {
++			entity->gpu_time_total += pending_ns;
++
++			/* EMA climb -- clamp total to EMA_CLIMB_NS so a
++			 * single large drain doesn't spike the EMA.
++			 */
++			climb_ns = pending_ns;
++			if (climb_ns > INFINITY_GPU_EMA_CLIMB_NS)
++				climb_ns = INFINITY_GPU_EMA_CLIMB_NS;
++
++			entity->gpu_time_ema += div64_u64(
++				(INFINITY_GPU_EMA_CLIMB_NS -
++				 entity->gpu_time_ema) *
++				climb_ns * INFINITY_GPU_EMA_ALPHA,
++				INFINITY_GPU_EMA_CLIMB_NS * (1ULL << 8));
++
++			atomic64_inc(this_cpu_ptr(&infinity_gpu_lock_drain_rounds));
++		}
++	}
++
++	/* Infinity EMA decay on idle */
++	if (entity->gpu_time_last_active) {
++		u64 idle_ns = ktime_to_ns(ktime_sub(ts,
++			entity->gpu_time_last_active));
++		u64 periods = div64_u64(idle_ns,
++			INFINITY_GPU_EMA_HALFLIFE_NS);
++		if (periods > 63)
++			entity->gpu_time_ema = 0;
++		else if (periods)
++			entity->gpu_time_ema >>= periods;
++	}
++	/* Track submission interval for job-type awareness */
++	if (entity->gpu_time_last_active) {
++		u64 interval = ktime_to_ns(ktime_sub(ts,
++			entity->gpu_time_last_active));
++
++		entity->gpu_last_submit_interval = interval;
++	} else {
++		entity->gpu_last_submit_interval = 0;
++	}
++	entity->gpu_time_last_active = ts;
++
++	entity->cached_gpu_vtime = drm_sched_entity_calc_vtime(entity);
+ 	rb_add_cached(&entity->rb_tree_node, &rq->rb_tree_root,
+-		      drm_sched_entity_compare_before);
++		      drm_sched_entity_compare_vtime);
+ }
+ 
+ /**
+@@ -234,108 +440,88 @@ void drm_sched_rq_remove_entity(struct drm_sched_rq *rq,
+ 	if (rq->current_entity == entity)
+ 		rq->current_entity = NULL;
+ 
+-	if (drm_sched_policy == DRM_SCHED_POLICY_FIFO)
+-		drm_sched_rq_remove_fifo_locked(entity, rq);
++	drm_sched_rq_remove_vtime_locked(entity, rq);
+ 
+ 	spin_unlock(&rq->lock);
+ }
+ 
+-/**
+- * drm_sched_rq_select_entity_rr - Select an entity which could provide a job to run
+- *
+- * @sched: the gpu scheduler
+- * @rq: scheduler run queue to check.
+- *
+- * Try to find the next ready entity.
+- *
+- * Return an entity if one is found; return an error-pointer (!NULL) if an
+- * entity was ready, but the scheduler had insufficient credits to accommodate
+- * its job; return NULL, if no ready entity was found.
+- */
+-static struct drm_sched_entity *
+-drm_sched_rq_select_entity_rr(struct drm_gpu_scheduler *sched,
+-			      struct drm_sched_rq *rq)
+-{
+-	struct drm_sched_entity *entity;
+-
+-	spin_lock(&rq->lock);
+-
+-	entity = rq->current_entity;
+-	if (entity) {
+-		list_for_each_entry_continue(entity, &rq->entities, list) {
+-			if (drm_sched_entity_is_ready(entity))
+-				goto found;
+-		}
+-	}
+-
+-	list_for_each_entry(entity, &rq->entities, list) {
+-		if (drm_sched_entity_is_ready(entity))
+-			goto found;
+-
+-		if (entity == rq->current_entity)
+-			break;
+-	}
+-
+-	spin_unlock(&rq->lock);
+ 
+-	return NULL;
+ 
+-found:
+-	if (!drm_sched_can_queue(sched, entity)) {
+-		/*
+-		 * If scheduler cannot take more jobs signal the caller to not
+-		 * consider lower priority queues.
+-		 */
+-		entity = ERR_PTR(-ENOSPC);
+-	} else {
+-		rq->current_entity = entity;
+-		reinit_completion(&entity->entity_idle);
+-	}
+-
+-	spin_unlock(&rq->lock);
+-
+-	return entity;
+-}
+-
+-/**
+- * drm_sched_rq_select_entity_fifo - Select an entity which provides a job to run
+- *
+- * @sched: the gpu scheduler
+- * @rq: scheduler run queue to check.
+- *
+- * Find oldest waiting ready entity.
+- *
+- * Return an entity if one is found; return an error-pointer (!NULL) if an
+- * entity was ready, but the scheduler had insufficient credits to accommodate
+- * its job; return NULL, if no ready entity was found.
+- */
+ static struct drm_sched_entity *
+-drm_sched_rq_select_entity_fifo(struct drm_gpu_scheduler *sched,
+-				struct drm_sched_rq *rq)
++drm_sched_rq_select_entity_infinity(struct drm_gpu_scheduler *sched,
++				    struct drm_sched_rq *rq)
+ {
+ 	struct rb_node *rb;
+ 
+ 	spin_lock(&rq->lock);
++
+ 	for (rb = rb_first_cached(&rq->rb_tree_root); rb; rb = rb_next(rb)) {
+ 		struct drm_sched_entity *entity;
+ 
+ 		entity = rb_entry(rb, struct drm_sched_entity, rb_tree_node);
+-		if (drm_sched_entity_is_ready(entity)) {
+-			/* If we can't queue yet, preserve the current entity in
+-			 * terms of fairness.
+-			 */
+-			if (!drm_sched_can_queue(sched, entity)) {
+-				spin_unlock(&rq->lock);
+-				return ERR_PTR(-ENOSPC);
+-			}
++		if (!drm_sched_entity_is_ready(entity))
++			continue;
++		if (!drm_sched_can_queue(sched, entity)) {
++			spin_unlock(&rq->lock);
++			return ERR_PTR(-ENOSPC);
++		}
++		reinit_completion(&entity->entity_idle);
++		rq->current_entity = entity;
+ 
+-			reinit_completion(&entity->entity_idle);
+-			break;
++		if (entity->cached_gpu_vtime > rq->min_gpu_vtime)
++			rq->min_gpu_vtime = entity->cached_gpu_vtime;
++
++		/* GPU-to-CPU feedback: increment gpu_passovers on the K
++		 * nearest right-neighbors in the rbtree (higher vtime), so
++		 * their owning tasks' CPU-side infinity_wakeup() can detect
++		 * GPU-side starvation and accelerate EMA decay.  The K
++		 * nearest entities are the closest to the next pick (most
++		 * relevant for starvation feedback); entities deeper than K
++		 * are credited on subsequent selections as the winner moves.
++		 * This bounds the credited work (and the locked atomics) to K
++		 * entities per selection; the walk may still pass over
++		 * ineligible nodes beyond K, but the expensive per-entity
++		 * accounting is bounded.
++		 */
++		if (entity->infinity_pid) {
++			struct rb_node *rb2;
++			int credited = 0;
++
++			rcu_read_lock();
++			for (rb2 = rb_next(rb); rb2; rb2 = rb_next(rb2)) {
++				struct drm_sched_entity *e2;
++				struct task_struct *p;
++
++				e2 = rb_entry(rb2, struct drm_sched_entity,
++					      rb_tree_node);
++				if (!drm_sched_entity_is_ready(e2))
++					continue;
++				if (!e2->infinity_pid)
++					continue;
++
++				p = pid_task(e2->infinity_pid, PIDTYPE_PID);
++				if (p) {
++					/* Infinity: only fair-class leaders
++					 * accumulate GPU passovers (see
++					 * infinity_is_interactive_candidate()).
++					 */
++					if (!infinity_is_interactive_candidate(p))
++						continue;
++					atomic_inc(&task_infinity(p)->gpu_passovers);
++					if (++credited >=
++					    INFINITY_GPU_PASSOVER_MAX_ENTITIES)
++						break;
++				}
++			}
++			rcu_read_unlock();
+ 		}
++
++		spin_unlock(&rq->lock);
++		return entity;
+ 	}
+-	spin_unlock(&rq->lock);
+ 
+-	return rb ? rb_entry(rb, struct drm_sched_entity, rb_tree_node) : NULL;
++	spin_unlock(&rq->lock);
++	return NULL;
+ }
+ 
+ /**
+@@ -373,6 +559,23 @@ static void drm_sched_job_done(struct drm_sched_job *s_job, int result)
+ 	atomic_sub(s_job->credits, &sched->credit_count);
+ 	atomic_dec(sched->score);
+ 
++	/* Infinity: record GPU duration on the job for deferred accounting
++	 * in drm_sched_get_finished_job().  Running from a dma_fence
++	 * callback (potentially IRQ context) so only WRITE_ONCE + atomic_inc
++	 * are safe here — no spin_locks.
++	 */
++	{
++		u64 gpu_ns;
++
++		gpu_ns = ktime_to_ns(ktime_sub(ktime_get(),
++				     s_job->submit_ts));
++		if (gpu_ns > INFINITY_GPU_EMA_CLIMB_NS)
++			gpu_ns = INFINITY_GPU_EMA_CLIMB_NS;
++
++		WRITE_ONCE(s_job->infinity_gpu_ns, gpu_ns);
++		atomic64_inc(this_cpu_ptr(&infinity_gpu_completion_callbacks));
++	}
++
+ 	trace_drm_sched_job_done(s_fence);
+ 
+ 	dma_fence_get(&s_fence->finished);
+@@ -555,6 +758,18 @@ static void drm_sched_job_timedout(struct work_struct *work)
+ 		 * cancelled, at which point it's safe.
+ 		 */
+ 		list_del_init(&job->list);
++
++		/*
++		 * Infinity: clear entity pointer on timeout -- the job leaves
++		 * pending_list and may be reinserted later (false timeout).
++		 * If entity_kill scans pending_list during the window between
++		 * this removal and a possible reinsert, it would miss this job.
++		 * Clearing here under job_list_lock guarantees the pointer is
++		 * never stale regardless of the timeout recovery path.
++		 */
++		job->infinity_entity = NULL;
++		job->infinity_gpu_ns = 0;
++
+ 		spin_unlock(&sched->job_list_lock);
+ 
+ 		status = job->sched->ops->timedout_job(job);
+@@ -1096,18 +1311,18 @@ static struct drm_sched_entity *
+ drm_sched_select_entity(struct drm_gpu_scheduler *sched)
+ {
+ 	struct drm_sched_entity *entity;
+-	int i;
+ 
+-	/* Start with the highest priority.
++	/* Single unified Infinity queue -- all priorities including KERNEL
++	 * live in the same rbtree.  KERNEL priority gets a 4x vtime boost
++	 * via drm_sched_entity_calc_vtime().
+ 	 */
+-	for (i = DRM_SCHED_PRIORITY_KERNEL; i < sched->num_rqs; i++) {
+-		entity = drm_sched_policy == DRM_SCHED_POLICY_FIFO ?
+-			drm_sched_rq_select_entity_fifo(sched, sched->sched_rq[i]) :
+-			drm_sched_rq_select_entity_rr(sched, sched->sched_rq[i]);
+-		if (entity)
+-			break;
+-	}
++	u32 target_prio = sched->num_rqs > 1 ? sched->num_rqs - 1 : 0;
++
++	if (target_prio == DRM_SCHED_PRIORITY_KERNEL && target_prio > 0)
++		target_prio--;
+ 
++	entity = drm_sched_rq_select_entity_infinity(sched,
++			sched->sched_rq[target_prio]);
+ 	return IS_ERR(entity) ? NULL : entity;
+ }
+ 
+@@ -1136,6 +1351,30 @@ drm_sched_get_finished_job(struct drm_gpu_scheduler *sched, bool *have_more)
+ 		/* remove job from pending_list */
+ 		list_del_init(&job->list);
+ 
++		/* Infinity: deferred GPU time accounting.
++		 * job_list_lock protects against concurrent infinity_entity
++		 * cleanup in drm_sched_entity_kill().  GPU ns is moved to
++		 * the entity's pending_gpu_ns accumulator (lock-free
++		 * atomic64) for later draining under rq->lock in
++		 * drm_sched_rq_update_vtime_locked().  This eliminates the
++		 * two-lock-domain data race between job_list_lock and rq->lock.
++		 */
++		{
++			struct drm_sched_entity *inf_entity;
++			u64 gpu_ns;
++
++			inf_entity = READ_ONCE(job->infinity_entity);
++			gpu_ns = READ_ONCE(job->infinity_gpu_ns);
++			if (inf_entity) {
++				if (gpu_ns)
++					atomic64_add(gpu_ns,
++						     &inf_entity->pending_gpu_ns);
++				atomic64_inc(this_cpu_ptr(&infinity_gpu_accounting_applied));
++			} else {
++				atomic64_inc(this_cpu_ptr(&infinity_gpu_accounting_skipped));
++			}
++		}
++
+ 		/* cancel this job's TO timer */
+ 		cancel_delayed_work(&sched->work_tdr);
+ 
+@@ -1248,6 +1487,9 @@ static void drm_sched_run_job_work(struct work_struct *w)
+ 		return;
+ 	}
+ 
++	/* Infinity: save entity for GPU time tracking in drm_sched_job_done */
++	WRITE_ONCE(sched_job->infinity_entity, entity);
++
+ 	s_fence = sched_job->s_fence;
+ 
+ 	atomic_add(sched_job->credits, &sched->credit_count);
+diff --git a/drivers/gpu/drm/xe/xe_gpu_scheduler_types.h b/drivers/gpu/drm/xe/xe_gpu_scheduler_types.h
+index 6731b13da..4abb6b374 100644
+--- a/drivers/gpu/drm/xe/xe_gpu_scheduler_types.h
++++ b/drivers/gpu/drm/xe/xe_gpu_scheduler_types.h
+@@ -52,6 +52,5 @@ struct xe_gpu_scheduler {
+ };
+ 
+ #define xe_sched_entity		drm_sched_entity
+-#define xe_sched_policy		drm_sched_policy
+ 
+ #endif
+diff --git a/drivers/interconnect/core.c b/drivers/interconnect/core.c
+index 986822016..49981f41b 100644
+--- a/drivers/interconnect/core.c
++++ b/drivers/interconnect/core.c
+@@ -1199,6 +1199,69 @@ static int of_count_icc_providers(struct device_node *np)
+ static bool q5q_icc_nosync = true;
+ core_param(q5q_icc_nosync, q5q_icc_nosync, bool, 0644);
+ 
++/* Q5Q M199: toglie i voti di avvio di un solo provider (nome del device), es. 320c0000.interconnect = bus NSP */
++static int q5q_icc_drop_set(const char *val, const struct kernel_param *kp)
++{
++	struct icc_provider *p;
++	struct icc_node *n;
++	char name[64];
++	int done = 0;
++
++	strscpy(name, val, sizeof(name));
++	strim(name);
++	mutex_lock(&icc_lock);
++	mutex_lock(&icc_bw_lock);
++	list_for_each_entry(p, &icc_providers, provider_list) {
++		if (strcmp(dev_name(p->dev), name))
++			continue;
++		list_for_each_entry(n, &p->nodes, node_list) {
++			if (n->init_avg || n->init_peak) {
++				n->init_avg = 0;
++				n->init_peak = 0;
++				aggregate_requests(n);
++				p->set(n, n);
++				done++;
++			}
++		}
++	}
++	mutex_unlock(&icc_bw_lock);
++	mutex_unlock(&icc_lock);
++	pr_info("Q5Q-SYNC: voti di avvio tolti a %s: %d nodi\n", name, done);
++	return 0;
++}
++void q5q_icc_drop_nodes(const char * const *names, int num);
++/* Q5Q M220: toglie i voti di avvio solo ai nodi indicati (percorso CPU-LLCC-DDR), per lasciar scalare la memoria */
++void q5q_icc_drop_nodes(const char * const *names, int num)
++{
++	struct icc_provider *p;
++	struct icc_node *n;
++	int i, done = 0;
++
++	mutex_lock(&icc_lock);
++	mutex_lock(&icc_bw_lock);
++	list_for_each_entry(p, &icc_providers, provider_list) {
++		list_for_each_entry(n, &p->nodes, node_list) {
++			if (!n->name || (!n->init_avg && !n->init_peak))
++				continue;
++			for (i = 0; i < num; i++) {
++				if (strcmp(n->name, names[i]))
++					continue;
++				n->init_avg = 0;
++				n->init_peak = 0;
++				aggregate_requests(n);
++				p->set(n, n);
++				done++;
++			}
++		}
++	}
++	mutex_unlock(&icc_bw_lock);
++	mutex_unlock(&icc_lock);
++	pr_info("Q5Q-SYNC: voti di avvio tolti a %d nodi memoria\n", done);
++}
++
++static const struct kernel_param_ops q5q_icc_drop_ops = { .set = q5q_icc_drop_set };
++module_param_cb(q5q_icc_drop, &q5q_icc_drop_ops, NULL, 0200);
++
+ void icc_sync_state(struct device *dev)
+ {
+ 	struct icc_provider *p;
+@@ -1207,6 +1270,8 @@ void icc_sync_state(struct device *dev)
+ 
+ 	count++;
+ 	pr_info("Q5Q-SYNC: icc_sync_state da %s (%d di %d)%s\n", dev_name(dev), count, providers_count, q5q_icc_nosync ? " - voti di avvio MANTENUTI" : "");
++	if (!strcmp(dev_name(dev), "320c0000.interconnect")) /* Q5Q M200: bus NSP libero, serve al sonno del CDSP */
++		q5q_icc_drop_set("320c0000.interconnect", NULL);
+ 	if (q5q_icc_nosync)
+ 		return;
+ 
+diff --git a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
+index 5364f98fd..7e88a53b5 100644
+--- a/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
++++ b/drivers/iommu/arm/arm-smmu/arm-smmu-qcom.c
+@@ -420,6 +420,167 @@ static const struct of_device_id qcom_smmu_client_of_match[] __maybe_unused = {
+ 	{ }
+ };
+ 
++/*
++ * Q5Q M225: tabelle di traduzione condivise per i contesti SMMU protetti.
++ *
++ * Sul kernel Qualcomm 5.15 un contesto con "qcom,iommu-vmid" (es. EVA
++ * cvp_sec_pixel = 0xa, cvp_sec_nonpixel = 0xb) ha le tabelle di pagina
++ * assegnate via hypervisor a { HLOS: RW, vmid: R }: il walker dell'SMMU per
++ * quegli SID passa dallo stage 2 della VM protetta e deve poterle leggere.
++ * Sul 6.18 le tabelle restano solo HLOS e al primo accesso hardware
++ * l'hypervisor resetta il SoC. Qui le tabelle dei soli contesti cvp_* con
++ * vmid arrivano da un pool di pagine gia condivise con quella VM.
++ */
++#include <linux/moduleparam.h>
++#include <linux/of.h>
++#include <linux/gfp.h>
++#include <linux/spinlock.h>
++#include <linux/string.h>
++
++#define Q5Q_VMID_HLOS		0x3
++#define Q5Q_SECPT_CHUNK_ORDER	4	/* 64 KiB per chiamata SCM */
++#define Q5Q_SECPT_CHUNKS	16	/* 1 MiB = 256 tabelle per vmid */
++#define Q5Q_SECPT_MAX_VMIDS	4
++
++static bool q5q_secpt = true;
++module_param(q5q_secpt, bool, 0444);
++
++struct q5q_secpt_pool {
++	int vmid;
++	spinlock_t lock;
++	void *free_list;	/* lista semplice: prima parola = successivo */
++	unsigned int nfree, ntot;
++};
++
++static struct q5q_secpt_pool q5q_pools[Q5Q_SECPT_MAX_VMIDS];
++static DEFINE_MUTEX(q5q_secpt_mutex);
++
++static struct q5q_secpt_pool *q5q_secpt_get_pool(int vmid)
++{
++	struct q5q_secpt_pool *p = NULL;
++	int i, c;
++
++	mutex_lock(&q5q_secpt_mutex);
++	for (i = 0; i < Q5Q_SECPT_MAX_VMIDS; i++) {
++		if (q5q_pools[i].vmid == vmid) {
++			p = &q5q_pools[i];
++			goto out;
++		}
++	}
++	for (i = 0; i < Q5Q_SECPT_MAX_VMIDS; i++)
++		if (!q5q_pools[i].vmid)
++			break;
++	if (i == Q5Q_SECPT_MAX_VMIDS)
++		goto out;
++
++	p = &q5q_pools[i];
++	spin_lock_init(&p->lock);
++	for (c = 0; c < Q5Q_SECPT_CHUNKS; c++) {
++		struct qcom_scm_vmperm dst[2] = {
++			{ Q5Q_VMID_HLOS, QCOM_SCM_PERM_RW },
++			{ vmid, QCOM_SCM_PERM_READ },
++		};
++		u64 src = BIT_ULL(Q5Q_VMID_HLOS);
++		size_t sz = PAGE_SIZE << Q5Q_SECPT_CHUNK_ORDER;
++		struct page *pg;
++		void *va;
++		unsigned int k;
++		int rc;
++
++		pg = alloc_pages(GFP_KERNEL | __GFP_ZERO, Q5Q_SECPT_CHUNK_ORDER);
++		if (!pg)
++			break;
++		va = page_address(pg);
++		/* HLOS conserva RW: righe sporche e pulizia restano a carico di io-pgtable */
++		rc = qcom_scm_assign_mem(page_to_phys(pg), sz, &src, dst, 2);
++		if (rc) {
++			pr_err("Q5Q-SECPT: condivisione %zu byte con vmid %#x fallita: %d\n",
++			       sz, vmid, rc);
++			__free_pages(pg, Q5Q_SECPT_CHUNK_ORDER);
++			break;
++		}
++		for (k = 0; k < (1u << Q5Q_SECPT_CHUNK_ORDER); k++) {
++			void *t = va + k * PAGE_SIZE;
++
++			*(void **)t = p->free_list;
++			p->free_list = t;
++			p->nfree++;
++			p->ntot++;
++		}
++	}
++	if (!p->ntot) {
++		p = NULL;	/* nessuna pagina: il chiamante ripiega */
++		goto out;
++	}
++	p->vmid = vmid;
++	pr_info("Q5Q-SECPT: pool vmid %#x con %u tabelle condivise\n", vmid, p->ntot);
++out:
++	mutex_unlock(&q5q_secpt_mutex);
++	return p;
++}
++
++static void *q5q_secpt_alloc(void *cookie, size_t size, gfp_t gfp)
++{
++	struct arm_smmu_domain *d = cookie;
++	struct q5q_secpt_pool *p = (struct q5q_secpt_pool *)d->q5q_secpt;
++	unsigned long flags;
++	void *t = NULL;
++
++	if (!p || size > PAGE_SIZE)
++		return NULL;
++	spin_lock_irqsave(&p->lock, flags);
++	if (p->free_list) {
++		t = p->free_list;
++		p->free_list = *(void **)t;
++		p->nfree--;
++	}
++	spin_unlock_irqrestore(&p->lock, flags);
++	if (t)
++		memset(t, 0, PAGE_SIZE);
++	else
++		pr_err_ratelimited("Q5Q-SECPT: pool vmid %#x esaurito\n", p->vmid);
++	return t;
++}
++
++static void q5q_secpt_free(void *cookie, void *pages, size_t size)
++{
++	struct arm_smmu_domain *d = cookie;
++	struct q5q_secpt_pool *p = (struct q5q_secpt_pool *)d->q5q_secpt;
++	unsigned long flags;
++
++	if (!p || !pages)
++		return;
++	spin_lock_irqsave(&p->lock, flags);
++	*(void **)pages = p->free_list;
++	p->free_list = pages;
++	p->nfree++;
++	spin_unlock_irqrestore(&p->lock, flags);
++}
++
++static void q5q_secpt_setup(struct arm_smmu_domain *smmu_domain,
++			    struct io_pgtable_cfg *pgtbl_cfg, struct device *dev)
++{
++	struct q5q_secpt_pool *p;
++	u32 vmid;
++
++	if (!q5q_secpt || !dev || !dev->of_node)
++		return;
++	if (!of_node_name_prefix(dev->of_node, "cvp_"))
++		return;
++	if (of_property_read_u32(dev->of_node, "qcom,iommu-vmid", &vmid) || !vmid)
++		return;
++
++	p = q5q_secpt_get_pool(vmid);
++	if (!p) {
++		dev_err(dev, "Q5Q-SECPT: pool vmid %#x non disponibile, tabelle solo HLOS\n", vmid);
++		return;
++	}
++	smmu_domain->q5q_secpt = p;
++	pgtbl_cfg->alloc = q5q_secpt_alloc;
++	pgtbl_cfg->free = q5q_secpt_free;
++	dev_info(dev, "Q5Q-SECPT: tabelle SMMU condivise con vmid %#x\n", vmid);
++}
++
+ static int qcom_smmu_init_context(struct arm_smmu_domain *smmu_domain,
+ 		struct io_pgtable_cfg *pgtbl_cfg, struct device *dev)
+ {
+@@ -435,6 +596,8 @@ static int qcom_smmu_init_context(struct arm_smmu_domain *smmu_domain,
+ 	if (client_match)
+ 		qcom_smmu_set_actlr_dev(dev, smmu, cbndx, client_match);
+ 
++	q5q_secpt_setup(smmu_domain, pgtbl_cfg, dev);
++
+ 	return 0;
+ }
+ 
+diff --git a/drivers/iommu/arm/arm-smmu/arm-smmu.h b/drivers/iommu/arm/arm-smmu/arm-smmu.h
+index 26d2e33cd..fa590c087 100644
+--- a/drivers/iommu/arm/arm-smmu/arm-smmu.h
++++ b/drivers/iommu/arm/arm-smmu/arm-smmu.h
+@@ -384,6 +384,7 @@ struct arm_smmu_domain {
+ 	enum arm_smmu_domain_stage	stage;
+ 	struct mutex			init_mutex; /* Protects smmu pointer */
+ 	spinlock_t			cb_lock; /* Serialises ATS1* ops and TLB syncs */
++	void				*q5q_secpt; /* Q5Q M225 */
+ 	struct iommu_domain		domain;
+ };
+ 
+diff --git a/drivers/iommu/dma-iommu.c b/drivers/iommu/dma-iommu.c
+index 25eda449a..d2eb8ab7c 100644
+--- a/drivers/iommu/dma-iommu.c
++++ b/drivers/iommu/dma-iommu.c
+@@ -738,6 +738,9 @@ static int dma_info_to_prot(enum dma_data_direction dir, bool coherent,
+ 	if (attrs & DMA_ATTR_PRIVILEGED)
+ 		prot |= IOMMU_PRIV;
+ 
++	if (!coherent && !(attrs & DMA_ATTR_MMIO) && (attrs & DMA_ATTR_QCOM_SYS_CACHE))
++		prot |= IOMMU_QCOM_SYS_CACHE;
++
+ 	trace_android_rvh_iommu_dma_info_to_prot(attrs, &prot);
+ 
+ 	switch (dir) {
+diff --git a/drivers/iommu/io-pgtable-arm.c b/drivers/iommu/io-pgtable-arm.c
+index 35e86c5db..b86600d71 100644
+--- a/drivers/iommu/io-pgtable-arm.c
++++ b/drivers/iommu/io-pgtable-arm.c
+@@ -452,6 +452,11 @@ static arm_lpae_iopte arm_lpae_prot_to_pte(struct arm_lpae_io_pgtable *data,
+ 		else if (prot & IOMMU_CACHE)
+ 			pte |= (ARM_LPAE_MAIR_ATTR_IDX_CACHE
+ 				<< ARM_LPAE_PTE_ATTRINDX_SHIFT);
++		else if ((data->iop.fmt == ARM_64_LPAE_S1 ||
++			  data->iop.fmt == ARM_32_LPAE_S1) &&
++			 (prot & IOMMU_QCOM_SYS_CACHE))
++			pte |= (ARM_LPAE_MAIR_ATTR_IDX_INC_OCACHE
++				<< ARM_LPAE_PTE_ATTRINDX_SHIFT);
+ 	}
+ 
+ 	/*
+diff --git a/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_command.c b/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_command.c
+index 403b10ad3..7bdad3d13 100644
+--- a/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_command.c
++++ b/drivers/net/ethernet/qualcomm/rmnet/rmnet_map_command.c
+@@ -104,7 +104,7 @@ void rmnet_map_command(struct sk_buff *skb, struct rmnet_port *port)
+ 		 * non vuole risposta; l'end marker (13) va confermato con una
+ 		 * copia del comando di tipo ACK, inviata dal percorso normale.
+ 		 */
+-		pr_info_ratelimited("Q5Q-QMAP: comando %u tipo %u mux %u\n",
++		pr_debug("Q5Q-QMAP: comando %u tipo %u mux %u\n",
+ 				    command_name, cmd->cmd_type,
+ 				    map_header->mux_id);
+ 		if (command_name == 13 && cmd->cmd_type == 0) {
+diff --git a/drivers/net/wireless/ath/ath11k/Makefile b/drivers/net/wireless/ath/ath11k/Makefile
+index d9092414b..825c699f0 100644
+--- a/drivers/net/wireless/ath/ath11k/Makefile
++++ b/drivers/net/wireless/ath/ath11k/Makefile
+@@ -1,6 +1,7 @@
+ # SPDX-License-Identifier: BSD-3-Clause-Clear
+ obj-$(CONFIG_ATH11K) += ath11k.o
+ ath11k-y += core.o \
++	    q5q_vendor.o \
+ 	    hal.o \
+ 	    hal_tx.o \
+ 	    hal_rx.o \
+diff --git a/drivers/net/wireless/ath/ath11k/mac.c b/drivers/net/wireless/ath/ath11k/mac.c
+index b47e86201..4618b7c1c 100644
+--- a/drivers/net/wireless/ath/ath11k/mac.c
++++ b/drivers/net/wireless/ath/ath11k/mac.c
+@@ -13,6 +13,10 @@
+ #include <net/ipv6.h>
+ 
+ #include "mac.h"
++
++/* Q5Q M236: WoW disattivato di default sul Fold5 (il chip non riparte dallo stato M3 al risveglio) */
++static bool q5q_wow;
++module_param(q5q_wow, bool, 0444);
+ #include "core.h"
+ #include "debug.h"
+ #include "wmi.h"
+@@ -10409,7 +10413,7 @@ static int __ath11k_mac_register(struct ath11k *ar)
+ 		ar->hw->wiphy->features |= NL80211_FEATURE_ND_RANDOM_MAC_ADDR;
+ 	}
+ 
+-	ret = ath11k_wow_init(ar);
++	ret = q5q_wow ? ath11k_wow_init(ar) : 0; /* Q5Q M236: senza WoW il sonno spegne e riaccende il chip */
+ 	if (ret) {
+ 		ath11k_warn(ar->ab, "failed to init wow: %d\n", ret);
+ 		goto err_free_if_combs;
+@@ -10473,6 +10477,8 @@ static int __ath11k_mac_register(struct ath11k *ar)
+ 	    ab->hw_params.bios_sar_capa)
+ 		ar->hw->wiphy->sar_capa = ab->hw_params.bios_sar_capa;
+ 
++	{ void ath11k_q5q_vendor_register(struct wiphy *wiphy); /* Q5Q-M188 */
++	  ath11k_q5q_vendor_register(ar->hw->wiphy); }
+ 	ret = ieee80211_register_hw(ar->hw);
+ 	if (ret) {
+ 		ath11k_err(ar->ab, "ieee80211 registration failed: %d\n", ret);
+diff --git a/drivers/net/wireless/ath/ath11k/q5q_vendor.c b/drivers/net/wireless/ath/ath11k/q5q_vendor.c
+new file mode 100644
+index 000000000..2e7718cea
+--- /dev/null
++++ b/drivers/net/wireless/ath/ath11k/q5q_vendor.c
+@@ -0,0 +1,77 @@
++// SPDX-License-Identifier: BSD-3-Clause-Clear
++/* Q5Q-M188: comandi vendor QCA minimi per l'HAL Wi-Fi Qualcomm/Samsung */
++#include <net/cfg80211.h>
++#include <net/netlink.h>
++#include "core.h"
++
++#define Q5Q_QCA_OUI 0x001374
++#define Q5Q_SUBCMD_GET_SUPPORTED_FEATURES 38
++#define Q5Q_SUBCMD_GET_FEATURES 55
++#define Q5Q_SUBCMD_GET_LOGGER_FEATURE_SET 76
++#define Q5Q_ATTR_FEATURE_SET 1
++#define Q5Q_ATTR_FEATURE_FLAGS 7
++#define Q5Q_ATTR_LOGGER_SUPPORTED 1
++
++/* bit WIFI_FEATURE_* dell'HAL legacy */
++#define Q5Q_FEAT (0x0001 /* INFRA */ | 0x0002 /* INFRA_5G */ | 0x0004 /* HOTSPOT */ | \
++		  0x0008 /* P2P */ | 0x0010 /* SOFT_AP */ | 0x8000 /* AP_STA */ | \
++		  0x2000000 /* SCAN_RAND */)
++
++static int q5q_reply_u32(struct wiphy *wiphy, int attr, u32 val)
++{
++	struct sk_buff *skb = cfg80211_vendor_cmd_alloc_reply_skb(wiphy, NLMSG_DEFAULT_SIZE);
++
++	if (!skb)
++		return -ENOMEM;
++	if (nla_put_u32(skb, attr, val)) {
++		kfree_skb(skb);
++		return -EMSGSIZE;
++	}
++	return cfg80211_vendor_cmd_reply(skb);
++}
++
++static int q5q_get_supported_features(struct wiphy *wiphy, struct wireless_dev *wdev,
++				      const void *data, int len)
++{
++	return q5q_reply_u32(wiphy, Q5Q_ATTR_FEATURE_SET, Q5Q_FEAT);
++}
++
++static int q5q_get_features(struct wiphy *wiphy, struct wireless_dev *wdev,
++			    const void *data, int len)
++{
++	struct sk_buff *skb = cfg80211_vendor_cmd_alloc_reply_skb(wiphy, NLMSG_DEFAULT_SIZE);
++	u8 flags[8] = {};
++
++	if (!skb)
++		return -ENOMEM;
++	if (nla_put(skb, Q5Q_ATTR_FEATURE_FLAGS, sizeof(flags), flags)) {
++		kfree_skb(skb);
++		return -EMSGSIZE;
++	}
++	return cfg80211_vendor_cmd_reply(skb);
++}
++
++static int q5q_get_logger_features(struct wiphy *wiphy, struct wireless_dev *wdev,
++				   const void *data, int len)
++{
++	return q5q_reply_u32(wiphy, Q5Q_ATTR_LOGGER_SUPPORTED, 0);
++}
++
++static const struct wiphy_vendor_command q5q_vendor_cmds[] = {
++	{ .info = { .vendor_id = Q5Q_QCA_OUI, .subcmd = Q5Q_SUBCMD_GET_SUPPORTED_FEATURES },
++	  .doit = q5q_get_supported_features, .policy = VENDOR_CMD_RAW_DATA },
++	{ .info = { .vendor_id = Q5Q_QCA_OUI, .subcmd = Q5Q_SUBCMD_GET_FEATURES },
++	  .doit = q5q_get_features, .policy = VENDOR_CMD_RAW_DATA },
++	{ .info = { .vendor_id = Q5Q_QCA_OUI, .subcmd = Q5Q_SUBCMD_GET_LOGGER_FEATURE_SET },
++	  .doit = q5q_get_logger_features, .policy = VENDOR_CMD_RAW_DATA },
++};
++
++void ath11k_q5q_vendor_register(struct wiphy *wiphy);
++
++void ath11k_q5q_vendor_register(struct wiphy *wiphy)
++{
++	if (wiphy->n_vendor_commands)
++		return;
++	wiphy->vendor_commands = q5q_vendor_cmds;
++	wiphy->n_vendor_commands = ARRAY_SIZE(q5q_vendor_cmds);
++}
+diff --git a/drivers/pci/controller/dwc/pcie-qcom.c b/drivers/pci/controller/dwc/pcie-qcom.c
+index 87bfdce6a..9d10e53ae 100644
+--- a/drivers/pci/controller/dwc/pcie-qcom.c
++++ b/drivers/pci/controller/dwc/pcie-qcom.c
+@@ -405,7 +405,7 @@ static void qcom_pcie_clear_hpc(struct dw_pcie *pci)
+ 	dw_pcie_dbi_ro_wr_en(pci);
+ 
+ 	val = readl(pci->dbi_base + offset + PCI_EXP_SLTCAP);
+-	val &= ~PCI_EXP_SLTCAP_HPC;
++	val |= PCI_EXP_SLTCAP_NCCS;	/* Q5Q-M170: HPC lasciato (Wi-Fi alimentato dopo la scansione) */
+ 	writel(val, pci->dbi_base + offset + PCI_EXP_SLTCAP);
+ 
+ 	dw_pcie_dbi_ro_wr_dis(pci);
+diff --git a/drivers/phy/phy-ti-eusb2-repeater.c b/drivers/phy/phy-ti-eusb2-repeater.c
+new file mode 100644
+index 000000000..bb0b08ef5
+--- /dev/null
++++ b/drivers/phy/phy-ti-eusb2-repeater.c
+@@ -0,0 +1,201 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/*
++ * I2C eUSB2 repeater for the TI part used in the Samsung Galaxy Z Fold5.
++ * Power order and board tuning follow the Samsung vendor implementation.
++ */
++#include <linux/delay.h>
++#include <linux/gpio/consumer.h>
++#include <linux/i2c.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/phy/phy.h>
++#include <linux/regmap.h>
++#include <linux/regulator/consumer.h>
++
++#define TI_EUSB2_REV_ID		0xb0
++
++struct ti_eusb2 {
++	struct device *dev;
++	struct gpio_desc *reset;
++	struct regmap *regs;
++	struct regulator *vdd18;
++	struct regulator *vdd3;
++	struct reg_sequence tuning[4];
++	bool vdd18_enabled;
++	bool vdd3_enabled;
++};
++
++static int ti_eusb2_remove_power(struct ti_eusb2 *rpt)
++{
++	int ret;
++
++	gpiod_set_value_cansleep(rpt->reset, 1);
++
++	if (rpt->vdd3_enabled) {
++		ret = regulator_disable(rpt->vdd3);
++		if (ret)
++			return ret;
++
++		rpt->vdd3_enabled = false;
++	}
++	if (rpt->vdd18_enabled) {
++		ret = regulator_disable(rpt->vdd18);
++		if (ret)
++			return ret;
++
++		rpt->vdd18_enabled = false;
++	}
++	return 0;
++}
++
++static int ti_eusb2_init(struct phy *phy)
++{
++	struct ti_eusb2 *rpt = phy_get_drvdata(phy);
++	unsigned int revision;
++	int ret;
++
++	if (!rpt->vdd18_enabled) {
++		ret = regulator_enable(rpt->vdd18);
++		if (ret)
++			return ret;
++
++		rpt->vdd18_enabled = true;
++	}
++	if (!rpt->vdd3_enabled) {
++		ret = regulator_enable(rpt->vdd3);
++		if (ret)
++			goto power_off;
++
++		rpt->vdd3_enabled = true;
++	}
++
++	gpiod_set_value_cansleep(rpt->reset, 0);
++	usleep_range(3000, 3500);
++
++	ret = regmap_read(rpt->regs, TI_EUSB2_REV_ID, &revision);
++	if (ret)
++		goto power_off;
++	if (revision == 0 || revision == 0xff) {
++		ret = -ENODEV;
++		goto power_off;
++	}
++
++	ret = regmap_multi_reg_write(rpt->regs, rpt->tuning,
++				     ARRAY_SIZE(rpt->tuning));
++	if (ret)
++		goto power_off;
++
++	dev_dbg(rpt->dev, "repeater initialized, revision %#x\n", revision);
++	return 0;
++
++power_off:
++	if (ti_eusb2_remove_power(rpt))
++		dev_err(rpt->dev, "failed to remove repeater power after init error\n");
++
++	return ret;
++}
++
++static int ti_eusb2_exit(struct phy *phy)
++{
++	return ti_eusb2_remove_power(phy_get_drvdata(phy));
++}
++
++static const struct phy_ops ti_eusb2_phy_ops = {
++	.init = ti_eusb2_init,
++	.exit = ti_eusb2_exit,
++	.owner = THIS_MODULE,
++};
++
++static const struct regmap_config ti_eusb2_regmap_config = {
++	.reg_bits = 8,
++	.val_bits = 8,
++	.max_register = TI_EUSB2_REV_ID,
++};
++
++static int ti_eusb2_parse_tuning(struct ti_eusb2 *rpt)
++{
++	static const u32 registers[] = { 0x70, 0x71, 0x73, 0x79 };
++	struct device_node *node = rpt->dev->of_node;
++	u32 cells[ARRAY_SIZE(registers) * 2];
++	size_t i;
++	int ret;
++
++	if (of_property_count_u32_elems(node, "ti,register-init") != ARRAY_SIZE(cells))
++		return -EINVAL;
++
++	ret = of_property_read_u32_array(node, "ti,register-init", cells,
++					 ARRAY_SIZE(cells));
++	if (ret)
++		return ret;
++
++	for (i = 0; i < ARRAY_SIZE(registers); i++) {
++		if (cells[2 * i] != registers[i] || cells[2 * i + 1] > 0xff)
++			return -EINVAL;
++
++		rpt->tuning[i].reg = cells[2 * i];
++		rpt->tuning[i].def = cells[2 * i + 1];
++	}
++
++	return 0;
++}
++
++static int ti_eusb2_probe(struct i2c_client *client)
++{
++	struct device *dev = &client->dev;
++	struct phy_provider *provider;
++	struct ti_eusb2 *rpt;
++	struct phy *phy;
++	int ret;
++
++	rpt = devm_kzalloc(dev, sizeof(*rpt), GFP_KERNEL);
++	if (!rpt)
++		return -ENOMEM;
++
++	rpt->dev = dev;
++	ret = ti_eusb2_parse_tuning(rpt);
++	if (ret)
++		return dev_err_probe(dev, ret, "invalid repeater tuning\n");
++
++	rpt->vdd18 = devm_regulator_get(dev, "vdd18");
++	if (IS_ERR(rpt->vdd18))
++		return dev_err_probe(dev, PTR_ERR(rpt->vdd18), "missing vdd18\n");
++
++	rpt->vdd3 = devm_regulator_get(dev, "vdd3");
++	if (IS_ERR(rpt->vdd3))
++		return dev_err_probe(dev, PTR_ERR(rpt->vdd3), "missing vdd3\n");
++
++	rpt->reset = devm_gpiod_get(dev, "reset", GPIOD_OUT_HIGH);
++	if (IS_ERR(rpt->reset))
++		return dev_err_probe(dev, PTR_ERR(rpt->reset), "missing reset GPIO\n");
++
++	rpt->regs = devm_regmap_init_i2c(client, &ti_eusb2_regmap_config);
++	if (IS_ERR(rpt->regs))
++		return PTR_ERR(rpt->regs);
++
++	phy = devm_phy_create(dev, NULL, &ti_eusb2_phy_ops);
++	if (IS_ERR(phy))
++		return PTR_ERR(phy);
++
++	phy_set_drvdata(phy, rpt);
++	provider = devm_of_phy_provider_register(dev, of_phy_simple_xlate);
++
++	return PTR_ERR_OR_ZERO(provider);
++}
++
++static const struct of_device_id ti_eusb2_of_match[] = {
++	{ .compatible = "ti,eusb2-repeater" },
++	{ }
++};
++MODULE_DEVICE_TABLE(of, ti_eusb2_of_match);
++
++static struct i2c_driver ti_eusb2_driver = {
++	.probe = ti_eusb2_probe,
++	.driver = {
++		.name = "ti-eusb2-repeater",
++		.of_match_table = ti_eusb2_of_match,
++	},
++};
++module_i2c_driver(ti_eusb2_driver);
++
++MODULE_DESCRIPTION("TI I2C eUSB2 repeater driver");
++MODULE_LICENSE("GPL");
+diff --git a/drivers/pinctrl/qcom/pinctrl-msm.c b/drivers/pinctrl/qcom/pinctrl-msm.c
+index 478f621d9..3751d457c 100644
+--- a/drivers/pinctrl/qcom/pinctrl-msm.c
++++ b/drivers/pinctrl/qcom/pinctrl-msm.c
+@@ -270,7 +270,7 @@ static const struct pinmux_ops msm_pinmux_ops = {
+ 	.function_is_gpio	= pinmux_generic_function_is_gpio,
+ 	.gpio_request_enable	= msm_pinmux_request_gpio,
+ 	.set_mux		= msm_pinmux_set_mux,
+-	.strict			= true,
++	.strict			= false, /* Q5Q-M184 */
+ };
+ 
+ static int msm_config_reg(struct msm_pinctrl *pctrl,
+diff --git a/drivers/pmdomain/qcom/rpmhpd.c b/drivers/pmdomain/qcom/rpmhpd.c
+index a4ea8f6fe..5a0a7b03a 100644
+--- a/drivers/pmdomain/qcom/rpmhpd.c
++++ b/drivers/pmdomain/qcom/rpmhpd.c
+@@ -839,6 +839,10 @@ static void to_active_sleep(struct rpmhpd *pd, unsigned int corner,
+  * We send ACTIVE_ONLY votes for resources without any peers. For others,
+  * which have an active only peer, all 3 votes are sent.
+  */
++/* Q5Q M199: NSP serve solo al CDSP; con 1 l'AP vota il livello reale (0 dopo l'handover) invece del massimo */
++static bool q5q_nsp_sync = true;
++module_param(q5q_nsp_sync, bool, 0644);
++
+ static int rpmhpd_aggregate_corner(struct rpmhpd *pd, unsigned int corner)
+ {
+ 	int ret;
+@@ -848,7 +852,7 @@ static int rpmhpd_aggregate_corner(struct rpmhpd *pd, unsigned int corner)
+ 	unsigned int peer_active_corner = 0, peer_sleep_corner = 0;
+ 	unsigned int peer_enabled_corner;
+ 
+-	if (pd->state_synced) {
++	if (pd->state_synced || (q5q_nsp_sync && !strcmp(pd->res_name, "nsp.lvl"))) {
+ 		to_active_sleep(pd, corner, &this_active_corner, &this_sleep_corner);
+ 	} else {
+ 		/* Clamp to highest corner if sync_state hasn't happened */
+diff --git a/drivers/remoteproc/qcom_q6v5_pas.c b/drivers/remoteproc/qcom_q6v5_pas.c
+index cfefdd1fe..2fdc99cd3 100644
+--- a/drivers/remoteproc/qcom_q6v5_pas.c
++++ b/drivers/remoteproc/qcom_q6v5_pas.c
+@@ -371,17 +371,39 @@ static int qcom_pas_start(struct rproc *rproc)
+ 	return ret;
+ }
+ 
++static unsigned int q5q_cdsp_keep = 0; /* M200: nessun voto tenuto */
++module_param(q5q_cdsp_keep, uint, 0644);
++static unsigned int q5q_cdsp_kept;
++static bool q5q_cdsp_stopping;
++
++static void q5q_pas_release(struct qcom_pas *pas, unsigned int mask)
++{
++	if (mask & 4) {
++		if (pas->px_supply)
++			regulator_disable(pas->px_supply);
++		if (pas->cx_supply)
++			regulator_disable(pas->cx_supply);
++	}
++	if (mask & 2) {
++		clk_disable_unprepare(pas->aggre2_clk);
++		clk_disable_unprepare(pas->xo);
++	}
++	if (mask & 1)
++		qcom_pas_pds_disable(pas, pas->proxy_pds, pas->proxy_pd_count);
++}
++
+ static void qcom_pas_handover(struct qcom_q6v5 *q6v5)
+ {
+ 	struct qcom_pas *pas = container_of(q6v5, struct qcom_pas, q6v5);
+ 
+-	if (pas->px_supply)
+-		regulator_disable(pas->px_supply);
+-	if (pas->cx_supply)
+-		regulator_disable(pas->cx_supply);
+-	clk_disable_unprepare(pas->aggre2_clk);
+-	clk_disable_unprepare(pas->xo);
+-	qcom_pas_pds_disable(pas, pas->proxy_pds, pas->proxy_pd_count);
++	unsigned int mask = 7;
++
++	if (pas->pas_id == 18 && !q5q_cdsp_stopping) {
++		q5q_cdsp_kept = q5q_cdsp_keep & 7;
++		mask &= ~q5q_cdsp_kept;
++		dev_info(pas->dev, "Q5Q-CDSP: handover, voti proxy mantenuti: %#x\n", q5q_cdsp_kept);
++	}
++	q5q_pas_release(pas, mask);
+ }
+ 
+ static int qcom_pas_stop(struct rproc *rproc)
+@@ -409,9 +431,17 @@ static int qcom_pas_stop(struct rproc *rproc)
+ 			ret = dtb_ret;
+ 	}
+ 
++	if (pas->pas_id == 18)
++		q5q_cdsp_stopping = true;
+ 	handover = qcom_q6v5_unprepare(&pas->q6v5);
+ 	if (handover)
+ 		qcom_pas_handover(&pas->q6v5);
++	if (pas->pas_id == 18) {
++		if (q5q_cdsp_kept)
++			q5q_pas_release(pas, q5q_cdsp_kept);
++		q5q_cdsp_kept = 0;
++		q5q_cdsp_stopping = false;
++	}
+ 
+ 	if (pas->smem_host_id) {
+ 		lock_ret = qcom_smem_bust_hwspin_lock_by_host(pas->smem_host_id);
+diff --git a/drivers/soc/qcom/Makefile b/drivers/soc/qcom/Makefile
+index cff0ab5b1..25b94e718 100644
+--- a/drivers/soc/qcom/Makefile
++++ b/drivers/soc/qcom/Makefile
+@@ -42,3 +42,5 @@ obj-$(CONFIG_QCOM_PBS) +=	qcom-pbs.o
+ obj-$(CONFIG_QCOM_UBWC_CONFIG) += ubwc_config.o
+ obj-y += q5q_reboot.o
+ obj-y += q5q_gwdt.o
++obj-$(CONFIG_QCOM_Q6V5_PAS) += q5q_boot_cdsp.o
++obj-y += q5q_memzone.o
+diff --git a/drivers/soc/qcom/icc-bwmon.c b/drivers/soc/qcom/icc-bwmon.c
+index 597f9025e..43e0c79c1 100644
+--- a/drivers/soc/qcom/icc-bwmon.c
++++ b/drivers/soc/qcom/icc-bwmon.c
+@@ -190,8 +190,157 @@ struct icc_bwmon {
+ 	unsigned int min_bw_kbps;
+ 	unsigned int target_kbps;
+ 	unsigned int current_kbps;
++	/* Q5Q M220 */ /* Q5Q M222 */
++	unsigned int q5q_min, q5q_max, q5q_pct, q5q_meas;
++	struct mutex q5q_lock;
++	/* Q5Q M222 */
++	unsigned int q5q_hold_ms, q5q_boost;
++	unsigned long q5q_boost_until, q5q_last_up;
++	struct delayed_work q5q_work;
+ };
+ 
++static struct icc_bwmon *q5q_bwmon[2];
++int q5q_bwmon_table(int kind, unsigned int *kbps, int max);
++int q5q_bwmon_get(int kind, unsigned int *cur, unsigned int *meas);
++int q5q_bwmon_set(int kind, unsigned int min, unsigned int max, unsigned int pct);
++
++/* Q5Q M222: frequenza della tabella piu' vicina (verso l'alto o verso il basso), 0 se non c'e' */
++static unsigned int q5q_snap(struct device *dev, unsigned int bw, bool su)
++{
++	struct dev_pm_opp *o = su ? dev_pm_opp_find_bw_ceil(dev, &bw, 0) : dev_pm_opp_find_bw_floor(dev, &bw, 0);
++
++	if (IS_ERR(o))
++		return 0;
++	dev_pm_opp_put(o);
++	return bw;
++}
++
++#define Q5Q_PASSO_MS 30
++
++static void q5q_bwmon_apply(struct icc_bwmon *bwmon)
++{
++	struct dev_pm_opp *o;
++	unsigned int bw, cur, giu;
++	unsigned long now = jiffies;
++	bool rinvia = false;
++	u64 v;
++
++	mutex_lock(&bwmon->q5q_lock);
++	/* salita: traffico misurato piu' margine, livello subito sopra */
++	v = (u64)bwmon->q5q_meas * bwmon->q5q_pct;
++	do_div(v, 100);
++	bw = v > UINT_MAX ? UINT_MAX : (unsigned int)v;
++	if (bwmon->q5q_boost && time_before(now, bwmon->q5q_boost_until) && bw < bwmon->q5q_boost)
++		bw = bwmon->q5q_boost;
++	if (bw > bwmon->q5q_max)
++		bw = bwmon->q5q_max;
++	if (bw < bwmon->q5q_min)
++		bw = bwmon->q5q_min;
++	bw = q5q_snap(bwmon->dev, bw, true) ?: q5q_snap(bwmon->dev, bw, false);
++	cur = bwmon->current_kbps;
++	if (!bw)
++		goto fine;
++	/* discesa: solo dopo l'attesa dall'ultima salita, poi un livello ogni 30 ms (niente scatti tra un fotogramma e l'altro) */
++	if (bw < cur && cur <= bwmon->q5q_max && cur >= bwmon->q5q_min) {
++		if (time_before(now, bwmon->q5q_last_up + msecs_to_jiffies(bwmon->q5q_hold_ms))) {
++			bw = cur;
++			rinvia = true;
++		} else {
++			giu = q5q_snap(bwmon->dev, cur - 1, false);
++			if (giu > bw) {
++				bw = giu;
++				rinvia = true;
++			}
++			bwmon->q5q_last_up = now - msecs_to_jiffies(bwmon->q5q_hold_ms) + msecs_to_jiffies(Q5Q_PASSO_MS);
++		}
++	}
++	if (bw != cur) {
++		o = dev_pm_opp_find_bw_ceil(bwmon->dev, &bw, 0);
++		if (!IS_ERR(o)) {
++			dev_pm_opp_set_opp(bwmon->dev, o);
++			dev_pm_opp_put(o);
++			if (bw > cur)
++				bwmon->q5q_last_up = now;
++			bwmon->current_kbps = bw;
++		}
++	}
++fine:
++	mutex_unlock(&bwmon->q5q_lock);
++	if (rinvia)
++		mod_delayed_work(system_power_efficient_wq, &bwmon->q5q_work, msecs_to_jiffies(Q5Q_PASSO_MS));
++}
++
++static void q5q_bwmon_work(struct work_struct *w)
++{
++	q5q_bwmon_apply(container_of(to_delayed_work(w), struct icc_bwmon, q5q_work));
++}
++
++int q5q_bwmon_tune(int kind, unsigned int hold_ms, unsigned int boost_kbps, unsigned int boost_ms);
++int q5q_bwmon_tune(int kind, unsigned int hold_ms, unsigned int boost_kbps, unsigned int boost_ms)
++{
++	struct icc_bwmon *b = (kind == 0 || kind == 1) ? q5q_bwmon[kind] : NULL;
++
++	if (!b)
++		return -ENODEV;
++	mutex_lock(&b->q5q_lock);
++	b->q5q_hold_ms = hold_ms;
++	if (boost_ms) {
++		b->q5q_boost = boost_kbps;
++		b->q5q_boost_until = jiffies + msecs_to_jiffies(boost_ms);
++	}
++	mutex_unlock(&b->q5q_lock);
++	q5q_bwmon_apply(b);
++	if (boost_ms)
++		mod_delayed_work(system_power_efficient_wq, &b->q5q_work, msecs_to_jiffies(boost_ms + 5));
++	return 0;
++}
++
++int q5q_bwmon_table(int kind, unsigned int *kbps, int max)
++{
++	struct icc_bwmon *b = (kind == 0 || kind == 1) ? q5q_bwmon[kind] : NULL;
++	struct dev_pm_opp *o;
++	unsigned int bw = 0;
++	int n = 0;
++
++	if (!b)
++		return -ENODEV;
++	while (n < max) {
++		o = dev_pm_opp_find_bw_ceil(b->dev, &bw, 0);
++		if (IS_ERR(o))
++			break;
++		dev_pm_opp_put(o);
++		kbps[n++] = bw;
++		bw++;
++	}
++	return n;
++}
++
++int q5q_bwmon_get(int kind, unsigned int *cur, unsigned int *meas)
++{
++	struct icc_bwmon *b = (kind == 0 || kind == 1) ? q5q_bwmon[kind] : NULL;
++
++	if (!b)
++		return -ENODEV;
++	*cur = b->current_kbps;
++	*meas = b->q5q_meas;
++	return 0;
++}
++
++int q5q_bwmon_set(int kind, unsigned int min, unsigned int max, unsigned int pct)
++{
++	struct icc_bwmon *b = (kind == 0 || kind == 1) ? q5q_bwmon[kind] : NULL;
++
++	if (!b)
++		return -ENODEV;
++	mutex_lock(&b->q5q_lock);
++	b->q5q_min = min;
++	b->q5q_max = max < min ? min : max;
++	b->q5q_pct = pct ? pct : 100;
++	mutex_unlock(&b->q5q_lock);
++	q5q_bwmon_apply(b);
++	return 0;
++}
++
+ /* BWMON v4 */
+ static const struct reg_field msm8998_bwmon_reg_fields[] = {
+ 	[F_GLOBAL_IRQ_CLEAR]	= {},
+@@ -686,13 +835,10 @@ static irqreturn_t bwmon_intr_thread(int irq, void *dev_id)
+ 	bwmon_enable(bwmon, irq_enable);
+ 
+ 	trace_qcom_bwmon_update(dev_name(bwmon->dev), meas_kbps, up_kbps, down_kbps);
+-	if (bwmon->target_kbps == bwmon->current_kbps)
+-		goto out;
+-
+-	dev_pm_opp_set_opp(bwmon->dev, target_opp);
+-	bwmon->current_kbps = bwmon->target_kbps;
++	/* Q5Q M220: il voto passa da minimo, massimo e strategia scelti */
++	bwmon->q5q_meas = meas_kbps;
++	q5q_bwmon_apply(bwmon);
+ 
+-out:
+ 	dev_pm_opp_put(target_opp);
+ 	if (!IS_ERR(opp))
+ 		dev_pm_opp_put(opp);
+@@ -788,6 +934,12 @@ static int bwmon_probe(struct platform_device *pdev)
+ 	dev_pm_opp_put(opp);
+ 
+ 	bwmon->dev = dev;
++	mutex_init(&bwmon->q5q_lock);
++	INIT_DELAYED_WORK(&bwmon->q5q_work, q5q_bwmon_work);
++	bwmon->q5q_hold_ms = 60;
++	bwmon->q5q_min = bwmon->max_bw_kbps; /* come prima di M220: tutto al massimo finche non si sceglie altro */
++	bwmon->q5q_max = UINT_MAX;
++	bwmon->q5q_pct = 100;
+ 
+ 	bwmon_disable(bwmon);
+ 
+@@ -803,6 +955,9 @@ static int bwmon_probe(struct platform_device *pdev)
+ 
+ 	platform_set_drvdata(pdev, bwmon);
+ 	bwmon_start(bwmon);
++	q5q_bwmon[of_device_is_compatible(dev->of_node, "qcom,sc7280-llcc-bwmon") ? 0 : 1] = bwmon;
++	q5q_bwmon_apply(bwmon);
++	dev_info(dev, "Q5Q-MEM: bwmon %s attivo\n", of_device_is_compatible(dev->of_node, "qcom,sc7280-llcc-bwmon") ? "DDR" : "LLCC");
+ 
+ 	return 0;
+ }
+@@ -811,6 +966,11 @@ static void bwmon_remove(struct platform_device *pdev)
+ {
+ 	struct icc_bwmon *bwmon = platform_get_drvdata(pdev);
+ 
++	if (q5q_bwmon[0] == bwmon)
++		q5q_bwmon[0] = NULL;
++	if (q5q_bwmon[1] == bwmon)
++		q5q_bwmon[1] = NULL;
++	cancel_delayed_work_sync(&bwmon->q5q_work);
+ 	bwmon_disable(bwmon);
+ 	free_irq(bwmon->irq, bwmon);
+ }
+diff --git a/drivers/soc/qcom/q5q_boot_cdsp.c b/drivers/soc/qcom/q5q_boot_cdsp.c
+new file mode 100644
+index 000000000..d7d70dd56
+--- /dev/null
++++ b/drivers/soc/qcom/q5q_boot_cdsp.c
+@@ -0,0 +1,253 @@
++// SPDX-License-Identifier: GPL-2.0-only
++/* Q5Q M198: /sys/kernel/boot_cdsp/{boot,diag,cdsprm_tx,peek} */
++#include <linux/init.h>
++#include <linux/io.h>
++#include <linux/kobject.h>
++#include <linux/kstrtox.h>
++#include <linux/hex.h>
++#include <linux/mutex.h>
++#include <linux/of.h>
++#include <linux/remoteproc.h>
++#include <linux/rpmsg.h>
++#include <linux/sysfs.h>
++#include <linux/delay.h>
++#include <linux/moduleparam.h>
++#include <linux/workqueue.h>
++#include <linux/soc/qcom/smem.h>
++#include <linux/soc/qcom/qcom_aoss.h>
++#include <linux/of_platform.h>
++#include <linux/platform_device.h>
++
++static DEFINE_MUTEX(q5q_cdsp_lock);
++static struct rproc *q5q_cdsp;
++
++static struct rproc *q5q_cdsp_find(void)
++{
++	struct device_node *np = of_find_compatible_node(NULL, NULL, "qcom,sm8550-cdsp-pas");
++	struct rproc *rproc;
++
++	if (!np)
++		return NULL;
++	rproc = rproc_get_by_phandle(np->phandle);
++	of_node_put(np);
++	return rproc;
++}
++
++static void q5q_cdsp_work_fn(struct work_struct *work)
++{
++	struct rproc *rproc = q5q_cdsp_find();
++	int ret;
++
++	if (!rproc) {
++		pr_warn("Q5Q-CDSP: remoteproc cdsp non trovato\n");
++		return;
++	}
++	mutex_lock(&q5q_cdsp_lock);
++	ret = rproc->state == RPROC_RUNNING ? 0 : rproc_boot(rproc);
++	pr_info("Q5Q-CDSP: avvio %d\n", ret);
++	if (!ret)
++		q5q_cdsp = rproc;
++	else
++		rproc_put(rproc);
++	mutex_unlock(&q5q_cdsp_lock);
++}
++static DECLARE_DELAYED_WORK(q5q_cdsp_work, q5q_cdsp_work_fn);
++/* Spento di base finche' il CDSP non resta vivo dopo l'handover. */
++static bool q5q_cdsp_enable = true;
++module_param_named(enable, q5q_cdsp_enable, bool, 0644);
++static unsigned int q5q_cdsp_delay_s;
++module_param_named(delay_s, q5q_cdsp_delay_s, uint, 0644);
++
++static ssize_t boot_store(struct kobject *kobj, struct kobj_attribute *attr,
++			  const char *buf, size_t count)
++{
++	int val;
++
++	if (kstrtoint(buf, 0, &val) || val != 1)
++		return -EINVAL;
++	if (q5q_cdsp_enable && !q5q_cdsp)
++		schedule_delayed_work(&q5q_cdsp_work, q5q_cdsp_delay_s * HZ);
++	return count;
++}
++
++static ssize_t boot_show(struct kobject *kobj, struct kobj_attribute *attr, char *buf)
++{
++	return sysfs_emit(buf, "%d\n", q5q_cdsp ? 1 : 0);
++}
++static struct kobj_attribute q5q_cdsp_boot = __ATTR(boot, 0664, boot_show, boot_store);
++
++struct q5q_ss { u32 stat_type; u32 count; u64 last_entered_at; u64 last_exited_at; u64 accumulated; };
++static int q5q_stat(char *buf, int o, const char *n, unsigned int item, unsigned int pid)
++{
++	size_t sz;
++	struct q5q_ss *s = qcom_smem_get(pid, item, &sz);
++
++	if (IS_ERR(s))
++		return o + sysfs_emit_at(buf, o, "%s: err %ld\n", n, PTR_ERR(s));
++	return o + sysfs_emit_at(buf, o, "%s: type=%08x count=%u entered=%llu exited=%llu acc=%llu\n", n,
++				 s->stat_type, s->count, s->last_entered_at, s->last_exited_at, s->accumulated);
++}
++static int q5q_reason(char *buf, int o, const char *n, unsigned int item)
++{
++	size_t sz;
++	char *s = qcom_smem_get(QCOM_SMEM_HOST_ANY, item, &sz);
++
++	if (IS_ERR(s))
++		return o + sysfs_emit_at(buf, o, "motivo %s: err %ld\n", n, PTR_ERR(s));
++	return o + sysfs_emit_at(buf, o, "motivo %s (%zu): '%.*s'\n", n, sz, (int)min_t(size_t, sz, 160), s);
++}
++static ssize_t diag_show(struct kobject *kobj, struct kobj_attribute *attr, char *buf)
++{
++	int o = 0;
++
++	o = q5q_stat(buf, o, "modem", 605, 1);
++	o = q5q_stat(buf, o, "adsp", 606, 2);
++	o = q5q_stat(buf, o, "cdsp", 607, 5);
++	o = q5q_stat(buf, o, "adsp_island", 613, 2);
++	o = q5q_reason(buf, o, "cdsp", 601);
++	o = q5q_reason(buf, o, "adsp", 423);
++	return o;
++}
++static struct kobj_attribute q5q_cdsp_diag = __ATTR_RO(diag);
++
++/* canale cdsprm (gestore risorse del CDSP): solo ascolto e invio manuale */
++static bool q5q_rm_enable = true;
++module_param_named(cdsprm, q5q_rm_enable, bool, 0644);
++static struct rpmsg_device *q5q_rm_dev;
++static unsigned int q5q_rm_rx;
++static int q5q_rm_cb(struct rpmsg_device *rpdev, void *data, int len, void *priv, u32 addr)
++{
++	if (q5q_rm_rx++ < 64) {
++		pr_info("Q5Q-CDSPRM: rx #%u len %d\n", q5q_rm_rx, len);
++		print_hex_dump(KERN_INFO, "Q5Q-CDSPRM rx: ", DUMP_PREFIX_OFFSET, 16, 4, data, min(len, 64), false);
++	}
++	return 0;
++}
++static int q5q_rm_probe(struct rpmsg_device *rpdev)
++{
++	if (!q5q_rm_enable)
++		return -ENODEV;
++	q5q_rm_dev = rpdev;
++	q5q_rm_rx = 0;
++	pr_info("Q5Q-CDSPRM: canale aperto\n");
++	return 0;
++}
++static void q5q_rm_remove(struct rpmsg_device *rpdev)
++{
++	q5q_rm_dev = NULL;
++	pr_info("Q5Q-CDSPRM: canale chiuso\n");
++}
++static const struct rpmsg_device_id q5q_rm_ids[] = { { .name = "cdsprmglink-apps-dsp" }, { } };
++static struct rpmsg_driver q5q_rm_drv = {
++	.probe = q5q_rm_probe, .remove = q5q_rm_remove, .callback = q5q_rm_cb, .id_table = q5q_rm_ids,
++	.drv = { .name = "q5q_cdsprm" },
++};
++static ssize_t cdsprm_tx_store(struct kobject *kobj, struct kobj_attribute *attr, const char *buf, size_t count)
++{
++	u8 msg[64];
++	size_t n = count;
++	int ret;
++
++	while (n && (buf[n - 1] == '\n' || buf[n - 1] == ' '))
++		n--;
++	if (!n || (n & 1) || n / 2 > sizeof(msg) || hex2bin(msg, buf, n / 2))
++		return -EINVAL;
++	if (!q5q_rm_dev)
++		return -ENODEV;
++	ret = rpmsg_send(q5q_rm_dev->ept, msg, n / 2);
++	pr_info("Q5Q-CDSPRM: tx %zu byte -> %d\n", n / 2, ret);
++	return ret ? ret : count;
++}
++static struct kobj_attribute q5q_cdsp_rmtx = __ATTR_WO(cdsprm_tx);
++
++/* lettura di un registro fisico (diagnosi; un indirizzo protetto manda in panic) */
++static u64 q5q_peek_addr;
++static u32 q5q_peek_n = 1;
++static ssize_t peek_store(struct kobject *kobj, struct kobj_attribute *attr, const char *buf, size_t count)
++{
++	if (sscanf(buf, "%llx %u", &q5q_peek_addr, &q5q_peek_n) < 1)
++		return -EINVAL;
++	q5q_peek_n = clamp(q5q_peek_n, 1u, 64u);
++	return count;
++}
++static ssize_t peek_show(struct kobject *kobj, struct kobj_attribute *attr, char *buf)
++{
++	void __iomem *m;
++	int o = 0;
++	u32 i;
++
++	if (!q5q_peek_addr)
++		return -EINVAL;
++	m = ioremap(q5q_peek_addr & ~3ULL, q5q_peek_n * 4);
++	if (!m)
++		return -ENOMEM;
++	for (i = 0; i < q5q_peek_n; i++)
++		o += sysfs_emit_at(buf, o, "%llx: %08x\n", (q5q_peek_addr & ~3ULL) + i * 4, readl(m + i * 4));
++	iounmap(m);
++	return o;
++}
++static struct kobj_attribute q5q_cdsp_peek = __ATTR(peek, 0600, peek_show, peek_store);
++
++static struct qmp *q5q_qmp;
++static ssize_t qmp_tx_store(struct kobject *kobj, struct kobj_attribute *attr, const char *buf, size_t count)
++{
++	char msg[96];
++	int ret;
++
++	if (count >= sizeof(msg))
++		return -EINVAL;
++	strscpy(msg, buf, sizeof(msg));
++	strim(msg);
++	if (!q5q_qmp) {
++		struct device_node *np = of_find_compatible_node(NULL, NULL, "qcom,sm8550-cdsp-pas");
++		struct platform_device *pdev = np ? of_find_device_by_node(np) : NULL;
++		struct qmp *q;
++
++		of_node_put(np);
++		if (!pdev)
++			return -ENODEV;
++		q = qmp_get(&pdev->dev);
++		if (IS_ERR(q))
++			return PTR_ERR(q);
++		q5q_qmp = q;
++	}
++	ret = qmp_send(q5q_qmp, "%s", msg);
++	pr_info("Q5Q-QMP: '%s' -> %d\n", msg, ret);
++	return ret ? ret : count;
++}
++static struct kobj_attribute q5q_cdsp_qmptx = __ATTR_WO(qmp_tx);
++
++static ssize_t poke_store(struct kobject *kobj, struct kobj_attribute *attr, const char *buf, size_t count)
++{
++	void __iomem *m;
++	u64 addr;
++	u32 val;
++
++	if (sscanf(buf, "%llx %x", &addr, &val) != 2)
++		return -EINVAL;
++	m = ioremap(addr & ~3ULL, 4);
++	if (!m)
++		return -ENOMEM;
++	writel(val, m);
++	iounmap(m);
++	pr_info("Q5Q-POKE: %llx <- %08x\n", addr, val);
++	return count;
++}
++static struct kobj_attribute q5q_cdsp_poke = __ATTR_WO(poke);
++
++static struct attribute *q5q_cdsp_attrs[] = {
++	&q5q_cdsp_boot.attr, &q5q_cdsp_diag.attr, &q5q_cdsp_rmtx.attr, &q5q_cdsp_peek.attr, &q5q_cdsp_qmptx.attr, &q5q_cdsp_poke.attr, NULL
++};
++static const struct attribute_group q5q_cdsp_group = { .attrs = q5q_cdsp_attrs };
++
++static int __init q5q_boot_cdsp_init(void)
++{
++	struct kobject *kobj = kobject_create_and_add("boot_cdsp", kernel_kobj);
++
++	if (!kobj)
++		return -ENOMEM;
++	if (register_rpmsg_driver(&q5q_rm_drv))
++		pr_warn("Q5Q-CDSPRM: registrazione fallita\n");
++	return sysfs_create_group(kobj, &q5q_cdsp_group);
++}
++late_initcall(q5q_boot_cdsp_init);
+diff --git a/drivers/soc/qcom/q5q_gwdt.c b/drivers/soc/qcom/q5q_gwdt.c
+new file mode 100644
+index 000000000..5124c2a63
+--- /dev/null
++++ b/drivers/soc/qcom/q5q_gwdt.c
+@@ -0,0 +1,132 @@
++// SPDX-License-Identifier: GPL-2.0
++/* q5q: watchdog virtuale Gunyah, chiamate identiche a gh_virt_wdt.c del kernel Samsung 5.15 */
++#include <linux/syscore_ops.h>
++#include <linux/suspend.h>
++#include <linux/notifier.h>
++#include <linux/arm-smccc.h>
++#include <linux/init.h>
++#include <linux/kernel.h>
++#include <linux/moduleparam.h>
++#include <linux/timer.h>
++
++#define Q5Q_WDT(n)	ARM_SMCCC_CALL_VAL(ARM_SMCCC_FAST_CALL, ARM_SMCCC_SMC_32, ARM_SMCCC_OWNER_VENDOR_HYP, n)
++#define Q5Q_WDT_CONTROL		Q5Q_WDT(0x0005)
++#define Q5Q_WDT_STATUS		Q5Q_WDT(0x0006)
++#define Q5Q_WDT_PET		Q5Q_WDT(0x0007)
++#define Q5Q_WDT_SET_TIME	Q5Q_WDT(0x0008)
++
++static int q5q_gwdt_mode;
++module_param_named(mode, q5q_gwdt_mode, int, 0644);
++static struct timer_list q5q_gwdt_timer;
++static unsigned int q5q_gwdt_n;
++
++static void q5q_gwdt_status(const char *quando)
++{
++	struct arm_smccc_res r;
++
++	arm_smccc_1_1_smc(Q5Q_WDT_STATUS, 0, &r);
++	pr_info("Q5Q-GWDT: %s: esito %ld, acceso %lu, ms dall'ultimo colpo %lu, scaduto %lu (a1 0x%lx)\n", quando,
++		(long)r.a0, r.a1 & 1, r.a2, (r.a1 >> 31) & 1, r.a1);
++}
++
++static void q5q_gwdt_pet(struct timer_list *t)
++{
++	struct arm_smccc_res r;
++
++	arm_smccc_1_1_smc(Q5Q_WDT_PET, 0, &r);
++	if (!(q5q_gwdt_n++ % 10))
++		q5q_gwdt_status("periodico");
++	mod_timer(&q5q_gwdt_timer, jiffies + 3 * HZ);
++}
++
++static int __init q5q_gwdt_init(void)
++{
++	struct arm_smccc_res r;
++
++	q5q_gwdt_status("avvio");
++	if (q5q_gwdt_mode == 1) {
++		arm_smccc_1_1_smc(Q5Q_WDT_CONTROL, 2, &r);
++		pr_info("Q5Q-GWDT: spento, esito %ld\n", (long)r.a0);
++	} else if (q5q_gwdt_mode == 2) {
++		arm_smccc_1_1_smc(Q5Q_WDT_SET_TIME, 15000, 30000, &r);
++		pr_info("Q5Q-GWDT: tempi 15/30 s, esito %ld\n", (long)r.a0);
++		arm_smccc_1_1_smc(Q5Q_WDT_CONTROL, 3, &r);
++		pr_info("Q5Q-GWDT: acceso, esito %ld\n", (long)r.a0);
++		arm_smccc_1_1_smc(Q5Q_WDT_PET, 0, &r);
++		timer_setup(&q5q_gwdt_timer, q5q_gwdt_pet, 0);
++		mod_timer(&q5q_gwdt_timer, jiffies + 3 * HZ);
++	}
++	q5q_gwdt_status("dopo");
++	return 0;
++}
++/* M109: niente watchdog mentre il sistema dorme */
++static int q5q_gwdt_suspend(void)
++{
++	struct arm_smccc_res r;
++
++	if (q5q_gwdt_mode != 2)
++		return 0;
++	timer_delete(&q5q_gwdt_timer);
++	arm_smccc_1_1_smc(Q5Q_WDT_CONTROL, 2, &r);
++	return 0;
++}
++
++static void q5q_gwdt_resume(void)
++{
++	struct arm_smccc_res r;
++
++	if (q5q_gwdt_mode != 2)
++		return;
++	arm_smccc_1_1_smc(Q5Q_WDT_SET_TIME, 15000, 30000, &r);
++	arm_smccc_1_1_smc(Q5Q_WDT_CONTROL, 3, &r);
++	arm_smccc_1_1_smc(Q5Q_WDT_PET, 0, &r);
++	mod_timer(&q5q_gwdt_timer, jiffies + 3 * HZ);
++}
++
++/* M173: s2idle salta le syscore_ops; il notifier PM vale per s2idle, deep e ibernazione */
++static unsigned int q5q_gwdt_sleeps;
++
++static int q5q_gwdt_pm_event(struct notifier_block *nb, unsigned long ev, void *unused)
++{
++	switch (ev) {
++	case PM_SUSPEND_PREPARE:
++	case PM_HIBERNATION_PREPARE:
++	case PM_RESTORE_PREPARE:
++		q5q_gwdt_suspend();
++		if (!(q5q_gwdt_sleeps++ % 20))
++			pr_info("Q5Q-GWDT-M173: watchdog fermo per la sospensione (n. %u)\n", q5q_gwdt_sleeps);
++		break;
++	case PM_POST_SUSPEND:
++	case PM_POST_HIBERNATION:
++	case PM_POST_RESTORE:
++		q5q_gwdt_resume();
++		if (q5q_gwdt_sleeps % 20 == 1)
++			q5q_gwdt_status("M173 dopo la sospensione");
++		break;
++	}
++	return NOTIFY_DONE;
++}
++
++static struct notifier_block q5q_gwdt_pm_nb = {
++	.notifier_call = q5q_gwdt_pm_event,
++	.priority = INT_MAX,	/* primo a spegnerlo, prima che i driver inizino a sospendersi */
++};
++
++static struct syscore_ops q5q_gwdt_syscore = {
++	.suspend = q5q_gwdt_suspend,
++	.resume = q5q_gwdt_resume,
++};
++
++static int __init q5q_gwdt_pm_init(void)
++{
++	if (q5q_gwdt_mode == 2) {
++		register_syscore_ops(&q5q_gwdt_syscore);
++		register_pm_notifier(&q5q_gwdt_pm_nb);
++		pr_info("Q5Q-GWDT-M173: notifier sospensione s2idle registrato\n");
++	}
++	pr_info("Q5Q-GWDT-M109: gestione sospensione %s\n", q5q_gwdt_mode == 2 ? "attiva" : "non necessaria");
++	return 0;
++}
++late_initcall(q5q_gwdt_pm_init);
++
++core_initcall(q5q_gwdt_init);
+diff --git a/drivers/soc/qcom/q5q_memzone.c b/drivers/soc/qcom/q5q_memzone.c
+new file mode 100644
+index 000000000..de5ffa75e
+--- /dev/null
++++ b/drivers/soc/qcom/q5q_memzone.c
+@@ -0,0 +1,427 @@
++// SPDX-License-Identifier: GPL-2.0
++/*
++ * Q5Q M220/M222: ALL MEMORY Zone, algoritmo Q5Q. DDR e LLCC scalano con i BWMON (voti di banda), la L3 segue la frequenza dei core
++ * tramite il voto condiviso EPSS. Tutto in MHz in /sys/kernel/q5q_mem.
++ */
++#include <linux/module.h>
++#include <linux/kobject.h>
++#include <linux/sysfs.h>
++#include <linux/io.h>
++#include <linux/cpufreq.h>
++#include <linux/cpu.h>
++#include <linux/workqueue.h>
++#include <linux/mutex.h>
++#include <linux/math64.h>
++#include <linux/string.h>
++/* Q5Q M222 */
++
++int q5q_bwmon_table(int kind, unsigned int *kbps, int max);
++int q5q_bwmon_get(int kind, unsigned int *cur, unsigned int *meas);
++int q5q_bwmon_set(int kind, unsigned int min, unsigned int max, unsigned int pct);
++int q5q_bwmon_tune(int kind, unsigned int hold_ms, unsigned int boost_kbps, unsigned int boost_ms);
++#include <linux/input.h>
++void q5q_icc_drop_nodes(const char * const *names, int num);
++
++#define MZ_MAX		40
++#define L3_BASE		0x17d90000
++#define L3_VOTE		0x90
++#define L3_LUT		0x100
++
++struct mz_bus {
++	const char *nome;
++	u64 div;
++	unsigned int kbps[MZ_MAX];
++	int n;
++	unsigned int umin, umax; /* MHz scelti, 0 = estremo di tabella */
++};
++
++static struct mz_bus bus[2] = { { "ddr", 4000000000ULL }, { "llcc", 16000000000ULL } };
++static DEFINE_MUTEX(mz_lock);
++/* Q5Q M222: un solo algoritmo. strategia resta per compatibilita: 0/1 = Q5Q, 2 = come a schermo spento */
++static int strategia = 1;
++static int schermo = 1, sonno = 1;
++static unsigned int margine = 125, attesa = 60, spinta = 1, spinta_ms = 250;
++static unsigned long l3_spinta_fino;	/* sonno: a schermo spento vale il risparmio */
++static bool liberi;
++
++static void __iomem *l3_base;
++static unsigned int l3_mhz[MZ_MAX], l3_umin, l3_umax, l3_cpumax[NR_CPUS];
++static int l3_n, l3_idx = -1, l3_giu;
++static struct delayed_work l3_work;
++
++static unsigned int mz_mhz(struct mz_bus *b, unsigned int kbps)
++{
++	return (unsigned int)div64_u64(((u64)kbps << 20) + b->div / 2, b->div);
++}
++
++static int mz_idx(unsigned int (*val)(void *, int), void *ctx, int n, unsigned int mhz, int def)
++{
++	int i, best = def;
++	unsigned int d, bd = UINT_MAX;
++
++	if (!mhz)
++		return def;
++	for (i = 0; i < n; i++) {
++		unsigned int v = val(ctx, i);
++
++		d = v > mhz ? v - mhz : mhz - v;
++		if (d < bd) {
++			bd = d;
++			best = i;
++		}
++	}
++	return best;
++}
++
++static unsigned int bus_val(void *ctx, int i)
++{
++	struct mz_bus *b = ctx;
++
++	return mz_mhz(b, b->kbps[i]);
++}
++
++static unsigned int l3_val(void *ctx, int i)
++{
++	return l3_mhz[i];
++}
++
++static void mz_load(int k)
++{
++	int n;
++
++	if (bus[k].n > 0)
++		return;
++	n = q5q_bwmon_table(k, bus[k].kbps, MZ_MAX);
++	if (n > 0)
++		bus[k].n = n;
++}
++
++static int mz_mode(void)
++{
++	return (!schermo && sonno) ? 2 : strategia;
++}
++
++static void mz_apply(void)
++{
++	static const char * const nodi[] = { "chm_apps", "qns_llcc", "llcc_mc", "ebi" };
++	int k, s = mz_mode();
++	bool lib = false;
++
++	for (k = 0; k < 2; k++) {
++		struct mz_bus *b = &bus[k];
++		int lo, hi;
++
++		mz_load(k);
++		if (b->n <= 0)
++			continue;
++		lo = mz_idx(bus_val, b, b->n, b->umin, 0);
++		hi = mz_idx(bus_val, b, b->n, b->umax, b->n - 1);
++		if (lo > hi)
++			lo = hi;
++		if (s == 2) {	/* schermo spento: niente margine, tetto al terzo livello */
++			if (hi > 2)
++				hi = 2;
++			if (lo > hi)
++				lo = hi;
++			q5q_bwmon_set(k, b->kbps[lo], b->kbps[hi], 100);
++			q5q_bwmon_tune(k, 0, 0, 0);
++		} else {
++			q5q_bwmon_set(k, b->kbps[lo], b->kbps[hi], margine);
++			q5q_bwmon_tune(k, attesa, 0, 0);
++		}
++		lib = true;
++	}
++	if (lib && !liberi) {
++		q5q_icc_drop_nodes(nodi, ARRAY_SIZE(nodi));
++		liberi = true;
++	}
++	if (l3_n)
++		mod_delayed_work(system_power_efficient_wq, &l3_work, 0);
++}
++
++static void l3_work_fn(struct work_struct *w)
++{
++	unsigned int r = 0;
++	int cpu, lo, hi, span, tgt, s = mz_mode();
++
++	if (!l3_n)
++		return;
++	for_each_online_cpu(cpu) {
++		unsigned int cur, mx = l3_cpumax[cpu];
++		u64 q;
++
++		if (!mx) {
++			mx = cpufreq_get_hw_max_freq(cpu);
++			if (!mx || mx == UINT_MAX)
++				continue;
++			l3_cpumax[cpu] = mx;
++		}
++		cur = cpufreq_quick_get(cpu);
++		if (!cur)
++			continue;
++		q = div_u64((u64)cur * 1000, mx);
++		if (mx < 2300000)	/* core piccoli: al massimo chiedono il 60% della L3 */
++			q = q * 6 / 10;
++		if (q > r)
++			r = q;
++	}
++	if (r > 1000)
++		r = 1000;
++	lo = mz_idx(l3_val, NULL, l3_n, l3_umin, 0);
++	hi = mz_idx(l3_val, NULL, l3_n, l3_umax, l3_n - 1);
++	if (lo > hi)
++		lo = hi;
++	span = hi - lo;
++	if (s == 2)
++		tgt = lo + span * r * 8 / 10000;
++	else
++		tgt = lo + DIV_ROUND_UP(span * min_t(unsigned int, 1000, r * margine / 100), 1000);
++	if (s != 2 && time_before(jiffies, l3_spinta_fino) && tgt < lo + (span + 1) / 2)
++		tgt = lo + (span + 1) / 2;
++	if (tgt > hi)
++		tgt = hi;
++	if (tgt < l3_idx && tgt >= lo && l3_idx <= hi && ++l3_giu < 3)
++		tgt = l3_idx;	/* scende solo dopo tre letture basse di fila */
++	else
++		l3_giu = 0;
++	if (tgt != l3_idx) {
++		writel_relaxed(tgt, l3_base + L3_VOTE);
++		l3_idx = tgt;
++	}
++	queue_delayed_work(system_power_efficient_wq, &l3_work, msecs_to_jiffies(!schermo ? 250 : 24));
++}
++
++static void l3_init(void)
++{
++	unsigned int prev = 0;
++	int i;
++
++	l3_base = ioremap(L3_BASE, 0x1000);
++	if (!l3_base)
++		return;
++	for (i = 0; i < MZ_MAX; i++) {
++		u32 v = readl_relaxed(l3_base + L3_LUT + i * 4);
++		unsigned int f = (v >> 30) ? (v & 0xff) * 19200 / 1000 : 300;
++
++		if (f == prev)
++			break;
++		l3_mhz[l3_n++] = f;
++		prev = f;
++	}
++	for (i = 1; i < l3_n; i++)
++		if (l3_mhz[i] <= l3_mhz[i - 1])
++			break;
++	if (l3_n < 3 || i < l3_n || l3_mhz[0] < 250 || l3_mhz[0] > 420 || l3_mhz[l3_n - 1] < 1300 || l3_mhz[l3_n - 1] > 2300) {
++		pr_warn("Q5Q-MEM: tabella L3 non valida (%d voci, %u-%u MHz): L3 lasciata com'e\n", l3_n, l3_mhz[0],
++			l3_n ? l3_mhz[l3_n - 1] : 0);
++		l3_n = 0;
++		return;
++	}
++	pr_info("Q5Q-MEM: L3 %d frequenze %u-%u MHz, voto trovato all'avvio %u\n", l3_n, l3_mhz[0], l3_mhz[l3_n - 1],
++		readl_relaxed(l3_base + L3_VOTE));
++	INIT_DEFERRABLE_WORK(&l3_work, l3_work_fn);
++	queue_delayed_work(system_power_efficient_wq, &l3_work, msecs_to_jiffies(2000));
++}
++
++/* Q5Q M222: spinta al tocco. Al primo contatto DDR, LLCC e L3 salgono a meta' tabella per 250 ms: la risposta e' gia pronta */
++static void mz_spinta_fn(struct work_struct *w)
++{
++	int k;
++
++	for (k = 0; k < 2; k++)
++		if (bus[k].n > 2)
++			q5q_bwmon_tune(k, attesa, bus[k].kbps[(bus[k].n - 1) / 2 + 1], spinta_ms);
++	if (l3_n) {
++		l3_spinta_fino = jiffies + msecs_to_jiffies(spinta_ms);
++		mod_delayed_work(system_power_efficient_wq, &l3_work, 0);
++	}
++}
++static DECLARE_WORK(mz_spinta_work, mz_spinta_fn);
++static unsigned long mz_ultima;
++
++static void mz_ev(struct input_handle *h, unsigned int type, unsigned int code, int value)
++{
++	if (!spinta || !schermo || mz_mode() == 2)
++		return;
++	if (!((type == EV_ABS && (code == ABS_MT_TRACKING_ID || code == ABS_MT_POSITION_X)) || (type == EV_KEY && value)))
++		return;
++	if (time_before(jiffies, mz_ultima + msecs_to_jiffies(120)))
++		return;
++	mz_ultima = jiffies;
++	queue_work(system_highpri_wq, &mz_spinta_work);
++}
++
++static int mz_conn(struct input_handler *hd, struct input_dev *dev, const struct input_device_id *id)
++{
++	struct input_handle *h = kzalloc(sizeof(*h), GFP_KERNEL);
++	int rc;
++
++	if (!h)
++		return -ENOMEM;
++	h->dev = dev;
++	h->handler = hd;
++	h->name = "q5q_mem";
++	rc = input_register_handle(h);
++	if (!rc)
++		rc = input_open_device(h);
++	if (rc) {
++		input_unregister_handle(h);
++		kfree(h);
++	}
++	return rc;
++}
++
++static void mz_disc(struct input_handle *h)
++{
++	input_close_device(h);
++	input_unregister_handle(h);
++	kfree(h);
++}
++
++static const struct input_device_id mz_ids[] = {
++	{ .flags = INPUT_DEVICE_ID_MATCH_EVBIT | INPUT_DEVICE_ID_MATCH_ABSBIT,
++	  .evbit = { BIT_MASK(EV_ABS) }, .absbit = { [BIT_WORD(ABS_MT_POSITION_X)] = BIT_MASK(ABS_MT_POSITION_X) } },
++	{ .flags = INPUT_DEVICE_ID_MATCH_EVBIT | INPUT_DEVICE_ID_MATCH_KEYBIT,
++	  .evbit = { BIT_MASK(EV_KEY) }, .keybit = { [BIT_WORD(KEY_POWER)] = BIT_MASK(KEY_POWER) } },
++	{ },
++};
++static struct input_handler mz_input = { .event = mz_ev, .connect = mz_conn, .disconnect = mz_disc, .name = "q5q_mem", .id_table = mz_ids };
++
++static ssize_t mz_show(struct kobject *kobj, struct kobj_attribute *attr, char *buf)
++{
++	const char *nm = attr->attr.name, *suf = strchr(nm, '_');
++	unsigned int cur = 0, meas = 0;
++	int k, i, len = 0;
++
++	if (!strcmp(nm, "strategia"))
++		return sysfs_emit(buf, "%d\n", strategia);
++	if (!strcmp(nm, "schermo"))
++		return sysfs_emit(buf, "%d\n", schermo);
++	if (!strcmp(nm, "sonno"))
++		return sysfs_emit(buf, "%d\n", sonno);
++	if (!strcmp(nm, "liberi"))
++		return sysfs_emit(buf, "%d\n", liberi);
++	if (!strcmp(nm, "margine"))
++		return sysfs_emit(buf, "%u\n", margine);
++	if (!strcmp(nm, "attesa_ms"))
++		return sysfs_emit(buf, "%u\n", attesa);
++	if (!strcmp(nm, "spinta"))
++		return sysfs_emit(buf, "%u\n", spinta);
++	if (!strcmp(nm, "algoritmo"))
++		return sysfs_emit(buf, "q5q margine %u%% attesa %u ms spinta %s %u ms\n", margine, attesa, spinta ? "si" : "no", spinta_ms);
++	if (!suf)
++		return -EINVAL;
++	suf++;
++	if (!strncmp(nm, "l3_", 3)) {
++		if (!l3_n)
++			return sysfs_emit(buf, "0\n");
++		if (!strcmp(suf, "tabella")) {
++			for (i = 0; i < l3_n; i++)
++				len += sysfs_emit_at(buf, len, "%u%c", l3_mhz[i], i == l3_n - 1 ? '\n' : ' ');
++			return len;
++		}
++		if (!strcmp(suf, "min"))
++			return sysfs_emit(buf, "%u\n", l3_mhz[mz_idx(l3_val, NULL, l3_n, l3_umin, 0)]);
++		if (!strcmp(suf, "max"))
++			return sysfs_emit(buf, "%u\n", l3_mhz[mz_idx(l3_val, NULL, l3_n, l3_umax, l3_n - 1)]);
++		if (!strcmp(suf, "ora")) {
++			u32 v = readl_relaxed(l3_base + L3_VOTE);
++
++			return sysfs_emit(buf, "%u\n", v < l3_n ? l3_mhz[v] : 0);
++		}
++		return sysfs_emit(buf, "0\n");
++	}
++	k = !strncmp(nm, "ddr_", 4) ? 0 : 1;
++	mutex_lock(&mz_lock);
++	mz_load(k);
++	mutex_unlock(&mz_lock);
++	if (bus[k].n <= 0)
++		return sysfs_emit(buf, "0\n");
++	if (!strcmp(suf, "tabella")) {
++		for (i = 0; i < bus[k].n; i++)
++			len += sysfs_emit_at(buf, len, "%u%c", mz_mhz(&bus[k], bus[k].kbps[i]), i == bus[k].n - 1 ? '\n' : ' ');
++		return len;
++	}
++	if (!strcmp(suf, "min"))
++		return sysfs_emit(buf, "%u\n", bus_val(&bus[k], mz_idx(bus_val, &bus[k], bus[k].n, bus[k].umin, 0)));
++	if (!strcmp(suf, "max"))
++		return sysfs_emit(buf, "%u\n", bus_val(&bus[k], mz_idx(bus_val, &bus[k], bus[k].n, bus[k].umax, bus[k].n - 1)));
++	q5q_bwmon_get(k, &cur, &meas);
++	if (!strcmp(suf, "ora"))	/* finche restano i voti di avvio la memoria e ferma al massimo di tabella */
++		return sysfs_emit(buf, "%u\n", liberi ? mz_mhz(&bus[k], cur) : bus_val(&bus[k], bus[k].n - 1));
++	if (!strcmp(suf, "misura"))
++		return sysfs_emit(buf, "%u\n", mz_mhz(&bus[k], meas));
++	return -EINVAL;
++}
++
++static ssize_t mz_store(struct kobject *kobj, struct kobj_attribute *attr, const char *buf, size_t count)
++{
++	const char *nm = attr->attr.name, *suf = strchr(nm, '_');
++	unsigned int v;
++
++	if (kstrtouint(buf, 10, &v))
++		return -EINVAL;
++	mutex_lock(&mz_lock);
++	if (!strcmp(nm, "strategia"))
++		strategia = v > 2 ? 0 : v;
++	else if (!strcmp(nm, "schermo"))
++		schermo = !!v;
++	else if (!strcmp(nm, "sonno"))
++		sonno = !!v;
++	else if (!strcmp(nm, "margine"))
++		margine = clamp(v, 100u, 200u);
++	else if (!strcmp(nm, "attesa_ms"))
++		attesa = min(v, 500u);
++	else if (!strcmp(nm, "spinta"))
++		spinta = !!v;
++	else if (suf && !strncmp(nm, "l3_", 3) && !strcmp(suf + 1, "min"))
++		l3_umin = v;
++	else if (suf && !strncmp(nm, "l3_", 3) && !strcmp(suf + 1, "max"))
++		l3_umax = v;
++	else if (suf && !strcmp(suf + 1, "min"))
++		bus[!strncmp(nm, "ddr_", 4) ? 0 : 1].umin = v;
++	else if (suf && !strcmp(suf + 1, "max"))
++		bus[!strncmp(nm, "ddr_", 4) ? 0 : 1].umax = v;
++	else {
++		mutex_unlock(&mz_lock);
++		return -EINVAL;
++	}
++	mz_apply();
++	mutex_unlock(&mz_lock);
++	return count;
++}
++
++#define MZ_RW(n) static struct kobj_attribute mz_##n = __ATTR(n, 0644, mz_show, mz_store)
++#define MZ_RO(n) static struct kobj_attribute mz_##n = __ATTR(n, 0444, mz_show, NULL)
++MZ_RW(strategia); MZ_RW(schermo); MZ_RW(sonno); MZ_RO(liberi);
++MZ_RW(margine); MZ_RW(attesa_ms); MZ_RW(spinta); MZ_RO(algoritmo);
++MZ_RO(ddr_tabella); MZ_RW(ddr_min); MZ_RW(ddr_max); MZ_RO(ddr_ora); MZ_RO(ddr_misura);
++MZ_RO(llcc_tabella); MZ_RW(llcc_min); MZ_RW(llcc_max); MZ_RO(llcc_ora); MZ_RO(llcc_misura);
++MZ_RO(l3_tabella); MZ_RW(l3_min); MZ_RW(l3_max); MZ_RO(l3_ora);
++
++static struct attribute *mz_attrs[] = {
++	&mz_strategia.attr, &mz_schermo.attr, &mz_sonno.attr, &mz_liberi.attr,
++	&mz_margine.attr, &mz_attesa_ms.attr, &mz_spinta.attr, &mz_algoritmo.attr,
++	&mz_ddr_tabella.attr, &mz_ddr_min.attr, &mz_ddr_max.attr, &mz_ddr_ora.attr, &mz_ddr_misura.attr,
++	&mz_llcc_tabella.attr, &mz_llcc_min.attr, &mz_llcc_max.attr, &mz_llcc_ora.attr, &mz_llcc_misura.attr,
++	&mz_l3_tabella.attr, &mz_l3_min.attr, &mz_l3_max.attr, &mz_l3_ora.attr,
++	NULL,
++};
++static const struct attribute_group mz_group = { .attrs = mz_attrs };
++
++static int __init q5q_memzone_init(void)
++{
++	struct kobject *ko = kobject_create_and_add("q5q_mem", kernel_kobj);
++
++	if (!ko)
++		return -ENOMEM;
++	l3_init();
++	if (input_register_handler(&mz_input))
++		pr_warn("Q5Q-MEM: spinta al tocco non registrata\n");
++	/* Q5Q M222: algoritmo attivo da subito, senza aspettare l'Hub */
++	mutex_lock(&mz_lock);
++	mz_apply();
++	mutex_unlock(&mz_lock);
++	return sysfs_create_group(ko, &mz_group);
++}
++late_initcall(q5q_memzone_init);
+diff --git a/drivers/soc/qcom/q5q_reboot.c b/drivers/soc/qcom/q5q_reboot.c
+new file mode 100644
+index 000000000..7036284d5
+--- /dev/null
++++ b/drivers/soc/qcom/q5q_reboot.c
+@@ -0,0 +1,492 @@
++// SPDX-License-Identifier: GPL-2.0
++/* q5q: riavvio come sul kernel Samsung 5.15: sec_rr in IMEM e tipo di reset PS_HOLD del PMIC */
++#include <linux/moduleparam.h>
++#include <linux/delay.h>
++#include <linux/init.h>
++#include <linux/io.h>
++#include <linux/notifier.h>
++#include <linux/of.h>
++#include <linux/reboot.h>
++#include <linux/regmap.h>
++#include <linux/spmi.h>
++#include <linux/string.h>
++#include <linux/suspend.h>
++
++#define Q5Q_IMEM_RESTART_REASON	0x146aa65c
++#define Q5Q_PS_HOLD_RST_CTL	0x1352	/* pmk8550 pon_hlos, PON GEN3 */
++#define Q5Q_PS_HOLD_RST_CTL2	0x1353
++#define Q5Q_PON_WARM_RESET	0x01
++#define Q5Q_PON_SHUTDOWN	0x04
++#define Q5Q_PON_HARD_RESET	0x07
++
++static void __iomem *q5q_rr;
++static struct regmap *q5q_pon;
++
++static void q5q_ps_hold(u8 type)
++{
++	if (!q5q_pon)
++		return;
++	regmap_update_bits(q5q_pon, Q5Q_PS_HOLD_RST_CTL2, BIT(7), 0);
++	usleep_range(500, 1000);
++	regmap_update_bits(q5q_pon, Q5Q_PS_HOLD_RST_CTL, 0xf, type);
++	regmap_update_bits(q5q_pon, Q5Q_PS_HOLD_RST_CTL2, BIT(7), BIT(7));
++}
++
++static bool q5q_prearm;
++module_param_named(prearm, q5q_prearm, bool, 0644);
++
++static bool q5q_fast = true;
++module_param_named(fast, q5q_fast, bool, 0644);
++
++static int q5q_reboot_notify(struct notifier_block *nb, unsigned long action, void *data)
++{
++	const char *cmd = data;
++	u32 v = 0x77665501;	/* RESTART_REASON_REBOOT */
++
++	if (action != SYS_RESTART)
++		v = 0;		/* RESTART_REASON_NORMAL */
++	else if (cmd && !strcmp(cmd, "recovery"))
++		v = 0x77665502;
++	else if (cmd && !strcmp(cmd, "bootloader"))
++		v = 0x77665500;
++	if (q5q_rr)
++		writel(v, q5q_rr);
++	if (q5q_pon && (v == 0x77665502 || v == 0x77665500))	/* M106: PMIC solo per recovery/bootloader */
++		regmap_update_bits(q5q_pon, 0x7148, 0xfe, v == 0x77665502 ? 0x01 << 1 : 0x02 << 1);
++	if (action != SYS_RESTART)	/* M106: PS_HOLD solo per lo spegnimento */
++		q5q_ps_hold(Q5Q_PON_SHUTDOWN);
++	pr_emerg("Q5Q-REBOOT: azione %lu sec_rr 0x%08x per '%s'\n", action, v, cmd ? cmd : "");
++	if (q5q_fast) {
++		/* init ha gia' sincronizzato e smontato tutto: niente sync, puo' bloccarsi (M105) */
++		if (action == SYS_RESTART)
++			emergency_restart();	/* M106: stesso percorso di sysrq b, verificato */
++		else if (action == SYS_POWER_OFF || action == SYS_HALT)
++			machine_power_off();
++	}
++	return NOTIFY_DONE;
++}
++
++static struct notifier_block q5q_reboot_nb = {
++	.notifier_call = q5q_reboot_notify,
++	.priority = INT_MAX,	/* M105: prima di qualsiasi notifier che possa bloccarsi */
++};
++
++/* q5q M43: battito del kernel e stato dei processi durante la "paralisi" */
++#include <linux/freezer.h>
++#include <linux/kernel_stat.h>
++#include <linux/sched/debug.h>
++#include <linux/sched/signal.h>
++#include <linux/sched/stat.h>
++#include <linux/suspend.h>
++#include <linux/workqueue.h>
++
++static void q5q_watch_fn(struct work_struct *work);
++static DECLARE_DELAYED_WORK(q5q_watch_work, q5q_watch_fn);
++static unsigned int q5q_watch_n;
++static unsigned long long q5q_last_sw;
++
++static void q5q_watch_fn(struct work_struct *work)
++{
++	static const char * const names[] = { "system_server", "surfaceflinger", "logd", "init", "sh",
++					      "composer", "servicemanager", "netd", "RenderThread" };
++	unsigned long long sw = nr_context_switches();
++	struct task_struct *p;
++	int i;
++
++	q5q_watch_n++;
++	pr_info("Q5Q-WATCH: %u cpu=%u run=%u iowait=%u cambi=%llu congelamento=%d/%d\n",
++		q5q_watch_n, num_online_cpus(), nr_running(), nr_iowait(), sw - q5q_last_sw,
++		pm_freezing, pm_nosig_freezing);
++	q5q_last_sw = sw;
++	if (q5q_watch_n == 9 || q5q_watch_n == 15) {
++		show_state_filter(TASK_UNINTERRUPTIBLE);
++		rcu_read_lock();
++		for_each_process(p) {
++			for (i = 0; i < ARRAY_SIZE(names); i++)
++				if (!strncmp(p->comm, names[i], strlen(names[i]))) {
++					sched_show_task(p);
++					break;
++				}
++		}
++		rcu_read_unlock();
++	}
++	if (q5q_watch_n < 40)
++		schedule_delayed_work(&q5q_watch_work, 5 * HZ);
++}
++
++static int __init q5q_reboot_init(void)
++{
++	struct device_node *np;
++	struct spmi_device *sdev;
++	unsigned int a = 0, b = 0;
++
++	q5q_rr = ioremap(Q5Q_IMEM_RESTART_REASON, 4);
++	np = of_find_node_by_path("/soc/spmi@c400000/pmic@0");
++	sdev = np ? spmi_find_device_by_of_node(np) : NULL;
++	of_node_put(np);
++	if (sdev)
++		q5q_pon = dev_get_regmap(&sdev->dev, NULL);
++	if (q5q_pon) {
++		regmap_read(q5q_pon, Q5Q_PS_HOLD_RST_CTL, &a);
++		regmap_read(q5q_pon, Q5Q_PS_HOLD_RST_CTL2, &b);
++		/* anche un panic deve riavviare: reset completo predefinito */
++		q5q_ps_hold(Q5Q_PON_HARD_RESET);
++		regmap_read(q5q_pon, Q5Q_PS_HOLD_RST_CTL, &a);
++		regmap_read(q5q_pon, Q5Q_PS_HOLD_RST_CTL2, &b);
++		pr_info("Q5Q-REBOOT: dopo la scrittura PS_HOLD ctl 0x%02x ctl2 0x%02x\n", a, b);
++	}
++	pr_info("Q5Q-REBOOT: sec_rr all'avvio 0x%08x, PS_HOLD ctl 0x%02x ctl2 0x%02x (pmic %s)\n",
++		q5q_rr ? readl(q5q_rr) : 0, a, b, q5q_pon ? "ok" : "assente");
++	schedule_delayed_work(&q5q_watch_work, 5 * HZ);
++	if (!q5q_prearm && q5q_pon) {	/* Q5Q-REBOOT-M104: niente motivo rimasto da un riavvio precedente */
++		unsigned int r = 0;
++
++		regmap_read(q5q_pon, 0x7148, &r);
++		regmap_update_bits(q5q_pon, 0x7148, 0xfe, 0);
++		if (q5q_rr)
++			writel(0x77665501, q5q_rr);
++		pr_info("Q5Q-REBOOT-M104: motivo PMIC trovato 0x%02x, azzerato\n", r);
++	}
++	if (q5q_prearm) {
++		unsigned int r = 0;
++
++		if (q5q_rr)
++			writel(0x77665502, q5q_rr);
++		if (q5q_pon) {
++			regmap_update_bits(q5q_pon, 0x7148, 0xfe, 0x01 << 1);
++			regmap_read(q5q_pon, 0x7148, &r);
++		}
++		pr_info("Q5Q-REBOOT: recovery armata in anticipo (sec_rr 0x%08x, pon 0x%02x)\n", q5q_rr ? readl(q5q_rr) : 0, r);
++	}
++	return register_reboot_notifier(&q5q_reboot_nb);
++}
++late_initcall(q5q_reboot_init);
++
++/* ---- M102: commutatore dati USB (max77705 MUIC) ---- */
++#include <linux/i2c.h>
++static int q5q_muic = 1;
++module_param_named(muic, q5q_muic, int, 0644);
++static struct delayed_work q5q_muic_work;
++static int q5q_muic_tries;
++
++static int __q5q_muic_op(struct i2c_adapter *a, u8 op, const u8 *d, int n, u8 *resp, int rn)
++{
++	u8 w[8] = { 0x21, op }, e[2] = { 0x41, 0x00 }, r = 0x51;
++	struct i2c_msg m = { .addr = 0x25, .len = 2 + n, .buf = w };
++	struct i2c_msg me = { .addr = 0x25, .len = 2, .buf = e };
++	struct i2c_msg mr[2] = {
++		{ .addr = 0x25, .len = 1, .buf = &r },
++		{ .addr = 0x25, .flags = I2C_M_RD, .len = rn, .buf = resp },
++	};
++	int ret;
++
++	if (n > 4)
++		return -EINVAL;
++	if (n)
++		memcpy(w + 2, d, n);
++	ret = i2c_transfer(a, &m, 1);
++	if (ret != 1)
++		return ret < 0 ? ret : -EIO;
++	ret = i2c_transfer(a, &me, 1);
++	if (ret != 1)
++		return ret < 0 ? ret : -EIO;
++	msleep(150);
++	if (rn) {
++		ret = i2c_transfer(a, mr, 2);
++		if (ret != 2)
++			return ret < 0 ? ret : -EIO;
++	}
++	return 0;
++}
++
++/* M128: un solo comando alla volta sul controller USB-C (MUIC e PD) */
++static DEFINE_MUTEX(q5q_ccic_lock);
++static int q5q_muic_op(struct i2c_adapter *a, u8 op, const u8 *d, int n, u8 *resp, int rn)
++{
++	int ret;
++
++	mutex_lock(&q5q_ccic_lock);
++	ret = __q5q_muic_op(a, op, d, n, resp, rn);
++	mutex_unlock(&q5q_ccic_lock);
++	return ret;
++}
++
++static void q5q_muic_fn(struct work_struct *work)
++{
++	struct device_node *np = of_find_node_by_path("/soc/geniqup@9c0000/i2c@9a0000");
++	struct i2c_adapter *a = np ? of_find_i2c_adapter_by_node(np) : NULL;
++	u8 r[4] = { 0 }, v = 0x09;
++	int rc;
++
++	of_node_put(np);
++	if (!a) {
++		if (++q5q_muic_tries < 30)
++			schedule_delayed_work(&q5q_muic_work, HZ);
++		else
++			pr_err("Q5Q-MUIC: bus i2c@9a0000 non trovato\n");
++		return;
++	}
++	rc = q5q_muic_op(a, 0x05, NULL, 0, r, 3);
++	if (q5q_muic_tries < 1000)
++		pr_info("Q5Q-MUIC: CONTROL1 prima: rc=%d risposta %02x %02x %02x\n", rc, r[0], r[1], r[2]);
++	if (q5q_muic_tries >= 1000) {	/* M110: controllo periodico, si riscrive solo se serve */
++		if (!rc && r[1] != 0x09 && q5q_muic == 1) {
++			rc = q5q_muic_op(a, 0x06, &v, 1, r, 3);
++			pr_info("Q5Q-MUIC: commutatore spostato, rimesso su USB rc=%d\n", rc);
++		}
++		put_device(&a->dev);
++		queue_delayed_work(system_freezable_wq, &q5q_muic_work, 10 * HZ);
++		return;
++	}
++	if (q5q_muic == 1) {
++		rc = q5q_muic_op(a, 0x06, &v, 1, r, 3);
++		pr_info("Q5Q-MUIC: scrittura COM_USB 0x09: rc=%d risposta %02x %02x %02x\n", rc, r[0], r[1], r[2]);
++		rc = q5q_muic_op(a, 0x05, NULL, 0, r, 3);
++		pr_info("Q5Q-MUIC: CONTROL1 dopo: rc=%d risposta %02x %02x %02x\n", rc, r[0], r[1], r[2]);
++	}
++	put_device(&a->dev);
++	q5q_muic_tries = 1000;	/* M110 */
++	queue_delayed_work(system_freezable_wq, &q5q_muic_work, 10 * HZ);
++}
++
++static int __init q5q_muic_init(void)
++{
++	if (!q5q_muic)
++		return 0;
++	INIT_DELAYED_WORK(&q5q_muic_work, q5q_muic_fn);
++	schedule_delayed_work(&q5q_muic_work, 6 * HZ);
++	return 0;
++}
++late_initcall(q5q_muic_init);
++
++/* ---- M105: guardia di spegnimento ---- */
++static char q5q_guard_cmd[64];
++static struct delayed_work q5q_guard_work;
++static bool q5q_guard_ready;
++
++static void q5q_guard_fn(struct work_struct *work)
++{
++	bool off = !strncmp(q5q_guard_cmd, "shutdown", 8);
++	char *arg = strchr(q5q_guard_cmd, ',');
++
++	arg = arg ? arg + 1 : "";
++	pr_emerg("Q5Q-GUARD: spegnimento ordinato bloccato da 12 s, forzo %s ('%s')\n",
++		 off ? "lo spegnimento" : "il riavvio", q5q_guard_cmd);
++	q5q_fast = true;
++	q5q_reboot_notify(NULL, off ? SYS_POWER_OFF : SYS_RESTART, off ? NULL : arg);
++	if (off)
++		machine_power_off();
++	else
++		emergency_restart();	/* M106 */
++}
++
++static int q5q_guard_set(const char *val, const struct kernel_param *kp)
++{
++	if (!q5q_guard_ready)
++		return -EAGAIN;
++	strscpy(q5q_guard_cmd, val, sizeof(q5q_guard_cmd));
++	strim(q5q_guard_cmd);
++	if (!q5q_guard_cmd[0] || delayed_work_pending(&q5q_guard_work))
++		return 0;
++	pr_info("Q5Q-GUARD: richiesta '%s', forzo tra 12 s se il telefono e' ancora acceso\n", q5q_guard_cmd);
++	queue_delayed_work(system_highpri_wq, &q5q_guard_work, 12 * HZ);
++	return 0;
++}
++
++static const struct kernel_param_ops q5q_guard_ops = {
++	.set = q5q_guard_set,
++	.get = param_get_string,
++};
++static struct kparam_string q5q_guard_str = { .maxlen = sizeof(q5q_guard_cmd), .string = q5q_guard_cmd };
++module_param_cb(guard, &q5q_guard_ops, &q5q_guard_str, 0600);
++
++static int __init q5q_guard_init(void)
++{
++	INIT_DELAYED_WORK(&q5q_guard_work, q5q_guard_fn);
++	q5q_guard_ready = true;
++	return 0;
++}
++late_initcall(q5q_guard_init);
++
++/* ---- M110: porta USB-C software per Android ---- */
++#include <linux/usb/typec.h>
++#include <linux/platform_device.h>
++static struct typec_port *q5q_tc_port;
++static struct typec_partner *q5q_tc_partner;
++
++static int q5q_usbconn_set(const char *val, const struct kernel_param *kp)
++{
++	bool on;
++	int ret = kstrtobool(val, &on);
++
++	if (ret)
++		return ret;
++	if (!q5q_tc_port)
++		return -EAGAIN;
++	if (on && !q5q_tc_partner) {
++		struct typec_partner_desc d = { .accessory = TYPEC_ACCESSORY_NONE };
++
++		q5q_tc_partner = typec_register_partner(q5q_tc_port, &d);
++		if (IS_ERR(q5q_tc_partner))
++			q5q_tc_partner = NULL;
++		pr_info("Q5Q-TYPEC: computer collegato\n");
++	} else if (!on && q5q_tc_partner) {
++		typec_unregister_partner(q5q_tc_partner);
++		q5q_tc_partner = NULL;
++		pr_info("Q5Q-TYPEC: computer scollegato\n");
++	}
++	return 0;
++}
++
++static int q5q_usbconn_get(char *buf, const struct kernel_param *kp)
++{
++	return sysfs_emit(buf, "%d\n", q5q_tc_partner ? 1 : 0);
++}
++
++static const struct kernel_param_ops q5q_usbconn_ops = {
++	.set = q5q_usbconn_set,
++	.get = q5q_usbconn_get,
++};
++module_param_cb(usbconn, &q5q_usbconn_ops, NULL, 0600);
++
++static int __init q5q_typec_init(void)
++{
++	struct typec_capability cap = {
++		.type = TYPEC_PORT_SNK,
++		.data = TYPEC_PORT_UFP,
++		.revision = 0x0120,
++		.prefer_role = TYPEC_NO_PREFERRED_ROLE,
++	};
++	struct platform_device *pd = platform_device_register_simple("q5q-typec", -1, NULL, 0);
++
++	if (IS_ERR(pd))
++		return 0;
++	q5q_tc_port = typec_register_port(&pd->dev, &cap);
++	if (IS_ERR(q5q_tc_port)) {
++		pr_err("Q5Q-TYPEC: porta non registrata (%ld)\n", PTR_ERR(q5q_tc_port));
++		q5q_tc_port = NULL;
++		return 0;
++	}
++	typec_set_data_role(q5q_tc_port, TYPEC_DEVICE);
++	typec_set_pwr_role(q5q_tc_port, TYPEC_SINK);
++	pr_info("Q5Q-TYPEC: porta USB-C registrata (dispositivo, alimentata)\n");
++	return 0;
++}
++late_initcall(q5q_typec_init);
++
++/* ---- M128: ricarica PD a 9 V ---- */
++#include <linux/power_supply.h>
++static int q5q_pd = 1;
++module_param_named(pd, q5q_pd, int, 0644);
++static char q5q_pd_state[128] = "avvio";
++module_param_string(pd_state, q5q_pd_state, sizeof(q5q_pd_state), 0444);
++static struct delayed_work q5q_pd_work;
++static int q5q_pd_last = -1, q5q_pd_tries, q5q_pd_bus_tries;
++static unsigned long q5q_pd_wait;	/* M219c: prima di questo istante non si richiede un altro PDO */
++static int q5q_pd_online(void)
++{
++	struct power_supply *p = power_supply_get_by_name("max77705-charger");
++	union power_supply_propval v = { 0 };
++	int on = 0;
++
++	if (!p)
++		return 0;
++	if (!power_supply_get_property(p, POWER_SUPPLY_PROP_ONLINE, &v))
++		on = v.intval;
++	power_supply_put(p);
++	return on;
++}
++
++static void q5q_pd_set_icl(int ua)
++{
++	struct power_supply *p = power_supply_get_by_name("max77705-charger");
++	union power_supply_propval v = { .intval = ua };
++
++	if (!p)
++		return;
++	power_supply_set_property(p, POWER_SUPPLY_PROP_INPUT_CURRENT_LIMIT, &v);
++	power_supply_put(p);
++}
++
++static void q5q_pd_fn(struct work_struct *work)
++{
++	struct device_node *np = of_find_node_by_path("/soc/geniqup@9c0000/i2c@9a0000");
++	struct i2c_adapter *a = np ? of_find_i2c_adapter_by_node(np) : NULL;
++	u8 r[32] = { 0 }, r2[4] = { 0 };
++	int rc, i, n, sel, best = 0, bmv = 0, bma = 0, smv = 0;
++
++	of_node_put(np);
++	if (!a) {
++		if (++q5q_pd_bus_tries < 60)
++			queue_delayed_work(system_freezable_wq, &q5q_pd_work, 2 * HZ);
++		return;
++	}
++	rc = q5q_muic_op(a, 0x30, NULL, 0, r, 30);
++	if (rc || r[0] != 0x30) {
++		snprintf(q5q_pd_state, sizeof(q5q_pd_state), "lettura offerte fallita rc=%d op=%02x", rc, r[0]);
++		goto out;
++	}
++	n = r[1] & 7;
++	sel = (r[1] >> 3) & 7;
++	if (!n) {
++		snprintf(q5q_pd_state, sizeof(q5q_pd_state), "nessun caricatore PD");
++		q5q_pd_tries = 0;
++		if (q5q_pd_last != 0) {
++			q5q_pd_set_icl(3000000);
++			pr_info("Q5Q-PD: nessun PD, ingresso 3000 mA a 5 V\n");
++			q5q_pd_last = 0;
++		}
++		goto out;
++	}
++	for (i = 0; i < n && i < 7; i++) {
++		u32 pdo = r[2 + 4 * i] | (r[3 + 4 * i] << 8) | (r[4 + 4 * i] << 16) | ((u32)r[5 + 4 * i] << 24);
++		int mv = ((pdo >> 10) & 0x3ff) * 50, ma = (pdo & 0x3ff) * 10;
++
++		if ((pdo >> 30) != 0)
++			continue;	/* solo PDO fissi */
++		if (i + 1 == sel)
++			smv = mv;
++		if (mv <= 9000 && mv >= bmv) {
++			best = i + 1; bmv = mv; bma = ma;
++		}
++	}
++	snprintf(q5q_pd_state, sizeof(q5q_pd_state), "PD: %d offerte, attiva %d (%d mV), scelta %d (%d mV %d mA)",
++		 n, sel, smv, best, bmv, bma);
++	if (!best)
++		goto out;
++	if (sel != best && q5q_pd && time_after_eq(jiffies, q5q_pd_wait)) {
++		int icl = min(bma * 1000, 3000000);
++
++		q5q_pd_set_icl(icl);
++		rc = q5q_muic_op(a, 0x32, (u8 *)&best, 1, r2, 2);
++		pr_info("Q5Q-PD: chiesto PDO %d (%d mV %d mA), ingresso %d mA: rc=%d risposta %02x %02x\n",
++			best, bmv, bma, icl / 1000, rc, r2[0], r2[1]);
++		if (++q5q_pd_tries >= 5) {
++			int on = q5q_pd_online();
++
++			q5q_pd_tries = 0;
++			q5q_pd_last = -1;
++			q5q_pd_wait = jiffies + (on ? 20 : 120) * HZ;
++			pr_info("Q5Q-PD: 5 richieste senza esito (caricatore %s), riprovo tra %d s\n", on ? "presente" : "assente", on ? 20 : 120);
++		}
++	} else if (sel == best && q5q_pd_last != sel) {
++		int icl = min(bma * 1000, 3000000);
++
++		q5q_pd_set_icl(icl);
++		pr_info("Q5Q-PD: attivo PDO %d a %d mV, ingresso %d mA\n", sel, bmv, icl / 1000);
++		q5q_pd_last = sel;
++		q5q_pd_tries = 0;
++	}
++out:
++	put_device(&a->dev);
++	queue_delayed_work(system_freezable_wq, &q5q_pd_work, 5 * HZ);
++}
++
++static int __init q5q_pd_init(void)
++{
++	q5q_pd_wait = jiffies;
++	INIT_DELAYED_WORK(&q5q_pd_work, q5q_pd_fn);
++	queue_delayed_work(system_freezable_wq, &q5q_pd_work, 15 * HZ);
++	return 0;
++}
++late_initcall(q5q_pd_init);
+diff --git a/drivers/soc/qcom/q5q_seclog.c b/drivers/soc/qcom/q5q_seclog.c
+new file mode 100644
+index 000000000..968003f60
+--- /dev/null
++++ b/drivers/soc/qcom/q5q_seclog.c
+@@ -0,0 +1,68 @@
++// SPDX-License-Identifier: GPL-2.0
++/* q5q: copia sincrona di ogni printk nel sec_log_buf Samsung, leggibile da /proc/last_kmsg al riavvio successivo */
++#include <linux/init.h>
++#include <linux/io.h>
++#include <linux/kernel.h>
++#include <linux/sched/clock.h>
++#include <linux/spinlock.h>
++#include <linux/workqueue.h>
++
++#define Q5Q_SLB_ADDR	0x880200000ULL
++#define Q5Q_SLB_SIZE	0x200000
++#define Q5Q_SLB_MAGIC	0x4d474f4c
++
++struct q5q_slb { u32 boot_cnt; u32 magic; u32 idx; u32 prev_idx; char buf[]; };
++static struct q5q_slb __iomem *q5q_slb;
++static u32 q5q_slb_size, q5q_slb_n;
++static DEFINE_RAW_SPINLOCK(q5q_slb_lock);
++static char q5q_slb_line[768];
++
++void q5q_slb_vemit(const char *fmt, va_list args);
++void q5q_slb_vemit(const char *fmt, va_list args)
++{
++	unsigned long fl;
++	u64 t;
++	u32 idx, f, n;
++
++	if (!q5q_slb)
++		return;
++	if (fmt[0] == '\001' && fmt[1])
++		fmt += 2;
++	raw_spin_lock_irqsave(&q5q_slb_lock, fl);
++	t = local_clock();
++	n = scnprintf(q5q_slb_line, 24, "[%5lu.%06lu] ", (unsigned long)(t / 1000000000ULL), (unsigned long)(t % 1000000000ULL) / 1000);
++	n += vscnprintf(q5q_slb_line + n, sizeof(q5q_slb_line) - n - 1, fmt, args);
++	if (n && q5q_slb_line[n - 1] != '\n')
++		q5q_slb_line[n++] = '\n';
++	idx = readl(&q5q_slb->idx) % q5q_slb_size;
++	f = min(n, q5q_slb_size - idx);
++	memcpy_toio(&q5q_slb->buf[idx], q5q_slb_line, f);
++	if (n > f)
++		memcpy_toio(q5q_slb->buf, q5q_slb_line + f, n - f);
++	writel(readl(&q5q_slb->idx) + n, &q5q_slb->idx);
++	q5q_slb_n++;
++	raw_spin_unlock_irqrestore(&q5q_slb_lock, fl);
++}
++
++static void q5q_slb_diag(struct work_struct *w)
++{
++	pr_info("Q5Q-SLB: righe copiate %u, idx %u, magic 0x%08x\n", q5q_slb_n, readl(&q5q_slb->idx), readl(&q5q_slb->magic));
++}
++static DECLARE_DELAYED_WORK(q5q_slb_work, q5q_slb_diag);
++
++static int __init q5q_slb_init(void)
++{
++	struct q5q_slb __iomem *p = ioremap(Q5Q_SLB_ADDR, Q5Q_SLB_SIZE);
++	u32 magic, idx;
++
++	if (!p)
++		return -ENOMEM;
++	magic = readl(&p->magic); idx = readl(&p->idx);
++	if (magic != Q5Q_SLB_MAGIC) { writel(Q5Q_SLB_MAGIC, &p->magic); writel(0, &p->idx); writel(0, &p->prev_idx); }
++	q5q_slb_size = Q5Q_SLB_SIZE - 16;
++	q5q_slb = p;
++	pr_info("Q5Q-SLB: printk copiati nel sec_log_buf, magic 0x%08x idx %u, Linux 6.18 q5q\n", magic, idx);
++	schedule_delayed_work(&q5q_slb_work, 10 * HZ);
++	return 0;
++}
++core_initcall(q5q_slb_init);
+diff --git a/drivers/uio/q5q_rmtfs.c b/drivers/uio/q5q_rmtfs.c
+new file mode 100644
+index 000000000..4c97c72e3
+--- /dev/null
++++ b/drivers/uio/q5q_rmtfs.c
+@@ -0,0 +1,110 @@
++// SPDX-License-Identifier: GPL-2.0-only
++#include <linux/dma-mapping.h>
++#include <linux/firmware/qcom/qcom_scm.h>
++#include <linux/module.h>
++#include <linux/of.h>
++#include <linux/platform_device.h>
++#include <linux/scatterlist.h>
++#include <linux/uio_driver.h>
++
++#define Q5Q_RMTFS_SIZE 0x280000
++#define RMTFS_DMA_ATTRS DMA_ATTR_FORCE_CONTIGUOUS
++
++struct q5q_rmtfs {
++	struct uio_info info;
++	struct device *dev;
++	void *buffer;
++	dma_addr_t dma;
++	phys_addr_t phys;
++	u64 owners;
++};
++
++static int q5q_rmtfs_mmap(struct uio_info *info, struct vm_area_struct *vma)
++{
++	struct q5q_rmtfs *mem = info->priv;
++
++	if (vma->vm_pgoff || vma->vm_end - vma->vm_start > Q5Q_RMTFS_SIZE)
++		return -EINVAL;
++	return dma_mmap_attrs(mem->dev, vma, mem->buffer, mem->dma,
++			      Q5Q_RMTFS_SIZE, RMTFS_DMA_ATTRS);
++}
++
++static int q5q_rmtfs_probe(struct platform_device *pdev)
++{
++	const struct qcom_scm_vmperm shared[] = {
++		{ .vmid = QCOM_SCM_VMID_HLOS, .perm = QCOM_SCM_PERM_RW },
++		{ .vmid = QCOM_SCM_VMID_MSS_MSA, .perm = QCOM_SCM_PERM_RW },
++	};
++	const struct qcom_scm_vmperm host = {
++		.vmid = QCOM_SCM_VMID_HLOS, .perm = QCOM_SCM_PERM_RWX,
++	};
++	struct device *dev = &pdev->dev;
++	struct q5q_rmtfs *mem;
++	struct sg_table sg;
++	int ret;
++
++	if (!qcom_scm_is_available())
++		return -EPROBE_DEFER;
++	ret = dma_set_mask_and_coherent(dev, DMA_BIT_MASK(32));
++	if (ret)
++		return ret;
++	mem = devm_kzalloc(dev, sizeof(*mem), GFP_KERNEL);
++	if (!mem)
++		return -ENOMEM;
++	mem->dev = dev;
++	mem->buffer = dma_alloc_attrs(dev, Q5Q_RMTFS_SIZE, &mem->dma,
++				      GFP_KERNEL, RMTFS_DMA_ATTRS);
++	if (!mem->buffer)
++		return -ENOMEM;
++	ret = dma_get_sgtable_attrs(dev, &sg, mem->buffer, mem->dma,
++				    Q5Q_RMTFS_SIZE, RMTFS_DMA_ATTRS);
++	if (ret)
++		goto free_buffer;
++	mem->phys = sg_phys(sg.sgl);
++	if (sg.orig_nents != 1 || sg.sgl->length != Q5Q_RMTFS_SIZE ||
++	    mem->phys != mem->dma)
++		ret = -ERANGE;
++	sg_free_table(&sg);
++	if (ret)
++		goto free_buffer;
++
++	mem->owners = BIT_ULL(QCOM_SCM_VMID_HLOS);
++	ret = qcom_scm_assign_mem(mem->phys, Q5Q_RMTFS_SIZE, &mem->owners,
++				  shared, ARRAY_SIZE(shared));
++	if (ret)
++		goto free_buffer;
++	mem->info.name = "rmtfs";
++	mem->info.version = "1.0";
++	mem->info.mem[0].addr = mem->phys;
++	mem->info.mem[0].size = Q5Q_RMTFS_SIZE;
++	mem->info.mem[0].memtype = UIO_MEM_PHYS;
++	mem->info.priv = mem;
++	mem->info.mmap = q5q_rmtfs_mmap;
++	ret = uio_register_device(dev, &mem->info);
++	if (!ret) {
++		dev_info(dev, "Q5Q-RMTFS: modem buffer registered\n");
++		return 0;
++	}
++	if (qcom_scm_assign_mem(mem->phys, Q5Q_RMTFS_SIZE, &mem->owners, &host, 1))
++		return dev_err_probe(dev, ret, "retaining shared allocation after registration failure\n");
++free_buffer:
++	dma_free_attrs(dev, Q5Q_RMTFS_SIZE, mem->buffer, mem->dma, RMTFS_DMA_ATTRS);
++	return dev_err_probe(dev, ret, "modem buffer unavailable\n");
++}
++
++static const struct of_device_id q5q_rmtfs_match[] = {
++	{ .compatible = "samsung,q5q-modem-uio" }, {}
++};
++MODULE_DEVICE_TABLE(of, q5q_rmtfs_match);
++/* The static board device and its modem mapping live until system shutdown. */
++static struct platform_driver q5q_rmtfs_driver = {
++	.driver = {
++		.name = "q5q-modem-uio",
++		.of_match_table = q5q_rmtfs_match,
++		.suppress_bind_attrs = true,
++	},
++	.probe = q5q_rmtfs_probe,
++};
++builtin_platform_driver(q5q_rmtfs_driver);
++MODULE_LICENSE("GPL");
++MODULE_DESCRIPTION("Q5Q modem remote storage shared memory");

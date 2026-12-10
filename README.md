@@ -10,6 +10,7 @@ This repository contains selected source patches and summarized on-device result
 | --- | --- |
 | [CPAS Q-channel request](0001-q5q-cpas-request-qchannel-on-first-start.patch) | Samsung/Qualcomm camera-kernel derivative used by Q5Q #349. Requests the Q-channel during CPAS startup. Apply relative to the camera-kernel root. [GPL-2.0-only](LICENSE-GPL-2.0.txt). |
 | [ath11k AP WMM policy](0002-ath11k-q5q-ap-use-firmware-wmm.patch) | Q5Q M189 #297 ath11k derivative with the earlier `ath11k_q5q_defer_wmm` option. Lets Samsung HSP firmware retain its AP EDCA defaults under that option. Apply relative to the ath11k directory. [BSD-3-Clause-Clear](LICENSE-BSD-3-Clause-Clear.txt). |
+| [Linux 6.18 driver changes](0003-q5q-6.18-drivers.patch) | Q5Q changes to `drivers/` in the Android common kernel 6.18 tree (`android17-6.18-lts`, merge `c22205f6c5bc`): SM8550 clocks, SMMU and interconnect, bandwidth monitor, remoteproc, DRM scheduler, ath11k, plus new Q5Q drivers in `drivers/soc/qcom/q5q_*`, `drivers/uio/q5q_rmtfs.c` and the eUSB2 repeater PHY. Apply relative to the kernel root. Each file keeps its own SPDX license. |
 
 These are independent patches against different development baselines. The ath11k patch requires the preceding Q5Q compatibility change and is not a standalone mainline patch. Review the diff against the target tree before trying either patch.
 
