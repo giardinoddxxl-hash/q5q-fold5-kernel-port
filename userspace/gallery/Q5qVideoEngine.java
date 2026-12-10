@@ -39,6 +39,37 @@ import java.util.Locale;
  * (moto globale levigato + ritaglio), risoluzione fino a 4K, HEVC o H.264, testo, dissolvenze, volume.
  */
 final class Q5qVideoEngine {
+    /** M501: codificatore scelto per nome (prove), null = automatico */
+    static volatile String sEncoderName;
+
+    static final String ENCODER = "c2.android.avc.encoder";
+
+    /** M501: la dimensione piu' grande (stesse proporzioni, multipli di 16) che il codificatore accetta davvero */
+    static int[] adatta(int w, int h) {
+        try {
+            MediaCodecInfo.VideoCapabilities vc = null;
+            for (MediaCodecInfo ci : new android.media.MediaCodecList(android.media.MediaCodecList.ALL_CODECS).getCodecInfos())
+                if (ci.isEncoder() && ci.getName().equals(sEncoderName != null ? sEncoderName : ENCODER))
+                    vc = ci.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_AVC).getVideoCapabilities();
+            if (vc == null || vc.isSizeSupported(w, h)) return new int[]{w, h};
+            // lato lungo dal massimo verso il basso, passo 2 px: la dimensione valida piu' grande con le stesse proporzioni
+            boolean wl = w >= h; int big = wl ? w : h, sml = wl ? h : w;
+            for (int L = big & ~1; L >= 64; L -= 2) {
+                int S = Math.max(2, Math.round(L * (float) sml / big) & ~1);
+                int ww = wl ? L : S, hh = wl ? S : L;
+                if (vc.isSizeSupported(ww, hh)) return new int[]{ww, hh};
+            }
+        } catch (Throwable t) { Log.w(TAG, "capacita' del codificatore", t); }
+        return new int[]{w, h};
+    }
+
+    /** lato corto massimo che si puo' esportare con queste proporzioni (per mostrare solo le risoluzioni valide) */
+    static int latoCortoMassimo(int w, int h) {
+        int big = Math.max(w, h) * 4, sml = Math.min(w, h) * 4;
+        int[] f = adatta(w >= h ? big : sml, w >= h ? sml : big);
+        return Math.min(f[0], f[1]);
+    }
+
     private static final String TAG = "Q5qVideoEngine";
 
     // ================================================================== parametri del progetto
@@ -71,7 +102,7 @@ final class Q5qVideoEngine {
         boolean stab; float stabAmt = 0.6f;
         String text = ""; float textY = 0.84f, textSize = 1f; int textColor = Color.WHITE; float textSecs;
         boolean mute; float volume = 1f; float fadeIn, fadeOut;
-        boolean hevc = true; int quality = 2;            // 0 compatta, 1 bilanciata, 2 alta, 3 massima
+        boolean hevc = false; int quality = 2;            // 0 compatta, 1 bilanciata, 2 alta, 3 massima
 
         P copy() {
             P p = new P();
@@ -226,6 +257,9 @@ final class Q5qVideoEngine {
         }
         float cap = Math.max(ow, oh) > 3840 ? 3840f / Math.max(ow, oh) : 1f;
         ow = Math.max(16, Math.round(ow * cap) & ~1); oh = Math.max(16, Math.round(oh * cap) & ~1);
+        int[] fit = adatta(ow, oh);
+        if (fit[0] != ow || fit[1] != oh) Log.i(TAG, "dimensione " + ow + "x" + oh + " oltre il codificatore: " + fit[0] + "x" + fit[1]);
+        ow = fit[0]; oh = fit[1];
         float tfps = p.outFps > 0 ? p.outFps : Math.round(srcFps);
         String info = video(ctx, uri, path, vt, p, srcW, srcH, srcRot, ow, oh, tfps, stab, audio, audioFmt[0], out, prog);
         return String.format(Locale.ITALY, "%s in %.1f s", info, (System.currentTimeMillis() - t0) / 1000f);
@@ -378,7 +412,17 @@ final class Q5qVideoEngine {
         ef.setInteger(MediaFormat.KEY_FRAME_RATE, Math.round(tfps));
         ef.setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1);
         if (p.quality >= 2) ef.setInteger(MediaFormat.KEY_BITRATE_MODE, MediaCodecInfo.EncoderCapabilities.BITRATE_MODE_VBR);
-        MediaCodec enc = MediaCodec.createEncoderByType(mime);
+        // M501: i codificatori hardware v4l2 (iris) non restituiscono dati con ingresso da superficie (si blocca al
+        // primo fotogramma); il codificatore software H.264 e' affidabile e piu' veloce del tempo reale in 1080p.
+        String encName = sEncoderName;
+        if (encName == null) {
+            mime = MediaFormat.MIMETYPE_VIDEO_AVC;
+            ef.setString(MediaFormat.KEY_MIME, mime);
+            encName = ENCODER;
+        }
+        MediaCodec enc;
+        try { enc = MediaCodec.createByCodecName(encName); }
+        catch (Throwable e) { Log.w(TAG, encName + " assente: " + e); enc = MediaCodec.createEncoderByType(mime); }
         try { enc.configure(ef, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE); }
         catch (Throwable e) {
             enc.release();
@@ -428,7 +472,7 @@ final class Q5qVideoEngine {
         float[] tm = new float[16];
         String outMime = mime;
         try {
-            decodifica(ctx, uri, path, vt, p, st, sf, (seg, pts, first) -> {
+            final FrameSink sink = (seg, pts, first) -> {
                 idx[0]++;
                 st.getTransformMatrix(tm);
                 Q5qVideoGl.Fbo t = fr[0]; fr[0] = fr[1]; fr[1] = t;      // fr[1] = corrente, fr[0] = precedente
@@ -436,7 +480,7 @@ final class Q5qVideoEngine {
                 long tc = segOff[seg] + (long) ((pts - p.seg.get(seg)[0]) / p.speed);
                 long tp = first ? -1 : prevOut[0];
                 flowOk[0] = false;
-                while (next[0] <= tc && next[0] < outTotal) {
+                while (next[0] <= tc && next[0] < outTotal - step * 0.5) {
                     double T = next[0];
                     float alpha = (tp < 0 || tc <= tp) ? 1f : (float) ((T - tp) / (tc - tp));
                     int mode = tp < 0 ? 0 : p.fpsMode;
@@ -466,7 +510,13 @@ final class Q5qVideoEngine {
                     next[0] += step;
                 }
                 prevOut[0] = tc;
-            }, prog, "Esportazione");
+            };
+            decodifica(ctx, uri, path, vt, p, st, sf, sink, prog, "Esportazione");
+            // M501: dopo l'ultimo fotogramma decodificato completa fino alla durata esatta (rallentatori, fps piu' alti)
+            if (frames[0] > 0 && next[0] < outTotal - step * 0.5) {
+                int ls = p.seg.size() - 1;
+                sink.frame(ls, p.seg.get(ls)[1], false);
+            }
             enc.signalEndOfInputStream();
             drena(enc, muxState, audio, audioFmt, true);
         } finally {

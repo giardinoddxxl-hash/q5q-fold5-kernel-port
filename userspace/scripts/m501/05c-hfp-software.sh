@@ -5,6 +5,7 @@
 # audio.bluetooth con il supporto SCO. Spegnere: touch /data/misc/q5q/hfpsw.off e riavvia.
 Q=/data/misc/q5q; M=$Q/mod/hfp501
 [ -e $Q/hfpsw.off ] && exit 0
+setprop bluetooth.sco.managed_by_audio true
 setprop bluetooth.hfp.software_datapath.enabled true
 lega() { [ -f "$1" ] && [ -e "$2" ] || return 1
   grep -q " $2 " /proc/mounts && umount "$2" 2>/dev/null

@@ -381,13 +381,13 @@ public final class Q5qVideoEdit extends FrameLayout {
                 slider("Nitidezza", 0, 1, p.sharp, Q5qVideoEdit::pct, x -> p.sharp = x);
                 slider("Riduci rumore", 0, 1, p.den, Q5qVideoEdit::pct, x -> p.den = x);
                 label("Risoluzione di uscita (anche più alta dell'originale)");
-                final int[] rs = {0, 720, 1080, 1440, 2160};
+                final int[] rs = risoluzioni();
                 int sel = 0; for (int i = 0; i < rs.length; i++) if (rs[i] == p.outShort) sel = i;
-                panel.addView(chips(new String[]{"Originale", "720p", "1080p", "1440p", "4K"}, sel, k -> { p.outShort = rs[k]; commit(); }));
+                panel.addView(chips(etichette(rs), sel, k -> { p.outShort = rs[k]; commit(); }));
                 panel.addView(row(chip("✨ Migliora qualità", v -> {
                     p.sharp = 0.45f; p.den = 0.5f;
                     int s = Math.min(vw, vh);
-                    if (p.outShort == 0 && s < 1440) p.outShort = s <= 720 ? 1080 : 1440;
+                    if (p.outShort == 0 && s < 1440) p.outShort = Math.min(s <= 720 ? 1080 : 1440, maxShort());
                     commit(); buildPanel(); redraw();
                 })));
                 break;
@@ -451,6 +451,28 @@ public final class Q5qVideoEdit extends FrameLayout {
                 break;
             }
         }
+    }
+
+
+    // M501: solo le risoluzioni che il codificatore produce davvero con queste proporzioni
+    private int mMaxShort = -1;
+    private int maxShort() {
+        if (mMaxShort < 0) mMaxShort = Q5qVideoEngine.latoCortoMassimo(vw, vh);
+        return mMaxShort;
+    }
+    private int[] risoluzioni() {
+        int[] all = {0, 720, 1080, 1440, 2160};
+        int m = maxShort();
+        int n = 0; for (int r : all) if (r == 0 || r <= m) n++;
+        int[] out = new int[n]; int i = 0;
+        for (int r : all) if (r == 0 || r <= m) out[i++] = r;
+        if (p.outShort > m) p.outShort = 0;
+        return out;
+    }
+    private static String[] etichette(int[] rs) {
+        String[] l = new String[rs.length];
+        for (int i = 0; i < rs.length; i++) l[i] = rs[i] == 0 ? "Originale" : rs[i] == 2160 ? "4K" : rs[i] + "p";
+        return l;
     }
 
     private final Runnable textCommit = this::commit;
@@ -956,23 +978,21 @@ public final class Q5qVideoEdit extends FrameLayout {
             int ow = dd[2], oh = dd[3];
             if (p.outShort > 0) { float k = p.outShort / (float) Math.min(ow, oh); ow = Math.round(ow * k) & ~1; oh = Math.round(oh * k) & ~1; }
             float f = p.outFps > 0 ? p.outFps : Math.round(srcFps);
-            float bpp = new float[]{0.06f, 0.10f, 0.16f, 0.26f}[p.quality] * (p.hevc ? 0.7f : 1f);
+            float bpp = new float[]{0.06f, 0.10f, 0.16f, 0.26f}[p.quality];
             double mb = ow * (double) oh * f * bpp * (p.outUs() / 1e6) / 8 / 1048576 + (p.mute ? 0 : p.outUs() / 1e6 * 24000 / 1048576);
-            est.setText(ow + " × " + oh + "  ·  " + Math.round(f) + " fps  ·  " + (p.hevc ? "HEVC" : "H.264") + "  ·  " + fmt(p.outUs() / 1000)
+            est.setText(ow + " × " + oh + "  ·  " + Math.round(f) + " fps  ·  " + "H.264" + "  ·  " + fmt(p.outUs() / 1000)
                     + "  ·  circa " + (mb < 10 ? String.format(Locale.ITALY, "%.1f", mb) : String.valueOf(Math.round(mb))) + " MB");
         };
         upd.run();
         sh.addView(est);
-        final int[] rs = {0, 720, 1080, 1440, 2160};
+        final int[] rs = risoluzioni();
         int rsel = 0; for (int i = 0; i < rs.length; i++) if (rs[i] == p.outShort) rsel = i;
         sh.addView(small("Risoluzione"));
-        sh.addView(chips(new String[]{"Originale", "720p", "1080p", "1440p", "4K"}, rsel, k -> { p.outShort = rs[k]; upd.run(); }));
+        sh.addView(chips(etichette(rs), rsel, k -> { p.outShort = rs[k]; upd.run(); }));
         final int[] fs = {0, 24, 30, 60, 120};
         int fsel = -1; for (int i = 0; i < fs.length; i++) if (fs[i] == p.outFps) fsel = i;
         sh.addView(small("Fotogrammi al secondo"));
         sh.addView(chips(new String[]{"Originale", "24", "30", "60", "120"}, fsel, k -> { p.outFps = fs[k]; upd.run(); }));
-        sh.addView(small("Formato"));
-        sh.addView(chips(new String[]{"HEVC (file più piccoli)", "H.264 (compatibilità)"}, p.hevc ? 0 : 1, k -> { p.hevc = k == 0; upd.run(); }));
         sh.addView(small("Qualità"));
         sh.addView(chips(new String[]{"Compatta", "Bilanciata", "Alta", "Massima"}, p.quality, k -> { p.quality = k; upd.run(); }));
         FrameLayout dim = new FrameLayout(a);

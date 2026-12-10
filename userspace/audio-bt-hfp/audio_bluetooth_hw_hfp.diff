@@ -1,0 +1,22 @@
+diff --git a/system/audio_bluetooth_hw/device_port_proxy.cc b/system/audio_bluetooth_hw/device_port_proxy.cc
+index 57c205e..0c3cad3 100644
+--- a/system/audio_bluetooth_hw/device_port_proxy.cc
++++ b/system/audio_bluetooth_hw/device_port_proxy.cc
+@@ -222,6 +222,17 @@ bool BluetoothAudioPortAidl::init_session_type(audio_devices_t device) {
+                    << StringPrintf("%#x", device) << ")";
+       session_type_ = SessionType::LE_AUDIO_SOFTWARE_DECODING_DATAPATH;
+       break;
++    /* Q5Q-HFP M501: chiamate con cuffie BT via HCI (HFP software), senza SlimBus */
++    case AUDIO_DEVICE_OUT_BLUETOOTH_SCO:
++    case AUDIO_DEVICE_OUT_BLUETOOTH_SCO_HEADSET:
++    case AUDIO_DEVICE_OUT_BLUETOOTH_SCO_CARKIT:
++      LOG(VERBOSE) << __func__ << ": device=AUDIO_DEVICE_OUT_BLUETOOTH_SCO (" << StringPrintf("%#x", device) << ")";
++      session_type_ = SessionType::HFP_SOFTWARE_ENCODING_DATAPATH;
++      break;
++    case AUDIO_DEVICE_IN_BLUETOOTH_SCO_HEADSET:
++      LOG(VERBOSE) << __func__ << ": device=AUDIO_DEVICE_IN_BLUETOOTH_SCO_HEADSET (" << StringPrintf("%#x", device) << ")";
++      session_type_ = SessionType::HFP_SOFTWARE_DECODING_DATAPATH;
++      break;
+     case AUDIO_DEVICE_OUT_BLE_BROADCAST:
+       LOG(VERBOSE) << __func__ << ": device=AUDIO_DEVICE_OUT_BLE_BROADCAST (MEDIA) ("
+                    << StringPrintf("%#x", device) << ")";

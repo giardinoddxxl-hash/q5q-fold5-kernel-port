@@ -1,0 +1,13 @@
+diff --git a/media/codec2/sfplugin/CCodecBufferChannel.cpp b/media/codec2/sfplugin/CCodecBufferChannel.cpp
+index 2ff8d021..9793d77b 100644
+--- a/media/codec2/sfplugin/CCodecBufferChannel.cpp
++++ b/media/codec2/sfplugin/CCodecBufferChannel.cpp
+@@ -2796,7 +2796,7 @@ void CCodecBufferChannel::onInputBufferDone(
+     bool newInputSlotAvailable = false;
+     {
+         Mutexed<Input>::Locked input(mInput);
+-        if (input->lastFlushIndex >= frameIndex) {
++        if (input->lastFlushIndex > frameIndex) {  // Q5Q M501: il primo fotogramma dopo avvio/flush non e' vecchio
+             ALOGD("[%s] Ignoring stale input buffer done callback: "
+                   "last flush index = %lld, frameIndex = %lld",
+                   mName, input->lastFlushIndex.peekll(), (long long)frameIndex);
